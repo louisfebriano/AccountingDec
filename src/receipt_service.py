@@ -36,6 +36,11 @@ def get_receipt_ocr_model() -> Any:
         with _model_lock:
             if _ocr_model is None:
                 try:
+                    # Di Windows, DLL torch gagal dimuat jika PaddleOCR masuk lebih dulu.
+                    import torch  # noqa: F401
+                except (ImportError, OSError):
+                    pass
+                try:
                     from paddleocr import PaddleOCR
                 except ImportError as exc:
                     raise ReceiptOcrUnavailableError(
