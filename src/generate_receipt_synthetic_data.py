@@ -1,4 +1,3 @@
-"""Generator deterministik dataset nota sintetis untuk bootstrap Prompt Tuning."""
 
 from __future__ import annotations
 
@@ -91,7 +90,6 @@ SPLIT_LAYOUTS = {
 
 
 def _format_amount(value: int, rng: random.Random) -> str:
-    """Bentuk nominal bergaya hasil OCR Indonesia."""
     grouped_dot = f"{value:,}".replace(",", ".")
     grouped_comma = f"{value:,}"
     grouped_space = f"{value:,}".replace(",", " ")
@@ -135,7 +133,6 @@ def _build_item(
     rng: random.Random,
     catalog_item: tuple[str, str, int] | None = None,
 ) -> tuple[dict[str, Any], str, int]:
-    """Buat target item, baris OCR, dan nilai aktual untuk perhitungan nota."""
     item_name, unit, unit_price = catalog_item or rng.choice(ITEM_CATALOG)
     quantity = _choose_quantity(unit, rng)
     actual_line_total = round(quantity * unit_price)
@@ -261,7 +258,6 @@ def generate_receipt_row(
     index: int,
     rng: random.Random,
 ) -> dict[str, Any]:
-    """Buat satu contoh sintetik yang seluruh targetnya diturunkan dari OCR text."""
     if split not in SPLIT_LAYOUTS:
         raise ValueError(f"Split tidak didukung: {split}")
     layout = rng.choice(SPLIT_LAYOUTS[split])
@@ -341,7 +337,6 @@ def generate_receipt_row(
 
 
 def generate_dataset(split: str, count: int, seed: int) -> list[dict[str, Any]]:
-    """Buat satu split dengan random generator lokal yang reproducible."""
     if count <= 0:
         raise ValueError("Jumlah contoh harus lebih besar dari nol.")
     rng = random.Random(seed)
@@ -349,7 +344,6 @@ def generate_dataset(split: str, count: int, seed: int) -> list[dict[str, Any]]:
 
 
 def write_jsonl(path: Path, rows: Sequence[dict[str, Any]]) -> None:
-    """Tulis JSONL UTF-8 setelah seluruh baris berhasil divalidasi."""
     path.parent.mkdir(parents=True, exist_ok=True)
     content = "\n".join(
         json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in rows
@@ -365,7 +359,6 @@ def generate_and_write(
     seed: int,
     output_dir: str | Path,
 ) -> dict[str, Path]:
-    """Buat, periksa leakage, lalu tulis ketiga split sintetik."""
     train_rows = generate_dataset("train", train_count, seed)
     validation_rows = generate_dataset("validation", validation_count, seed + 1)
     evaluation_rows = generate_dataset("evaluation", evaluation_count, seed + 2)

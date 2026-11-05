@@ -1,4 +1,3 @@
-"""Persiapan dataset CORD dari Hugging Face untuk training dan validasi nota."""
 
 from __future__ import annotations
 
@@ -27,7 +26,6 @@ SPLIT_OUTPUT_ATTRIBUTES = {
 
 
 def _write_jsonl(path: Path, rows: Sequence[Mapping[str, Any]]) -> None:
-    """Tulis JSONL UTF-8 setelah seluruh baris berhasil dibangun."""
     path.parent.mkdir(parents=True, exist_ok=True)
     content = "\n".join(
         json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in rows
@@ -40,7 +38,6 @@ def _save_cord_image(
     directory: Path,
     index: int,
 ) -> Path:
-    """Simpan gambar CORD hasil load_dataset ke berkas sementara untuk OCR."""
     from PIL import Image
 
     image = example.get("image")
@@ -57,7 +54,6 @@ def prepare_cord_split(
     *,
     reference_date: date,
 ) -> list[dict[str, Any]]:
-    """Jalankan OCR lokal untuk satu split CORD lalu bangun baris training CatatKas."""
     if split not in CORD_DATASET_SPLITS:
         raise ValueError(f"Split CORD tidak didukung: {split}")
     rows: list[dict[str, Any]] = []
@@ -78,7 +74,6 @@ def prepare_cord_split(
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
-    """Bangun CLI persiapan dataset CORD."""
     parser = argparse.ArgumentParser(description="Persiapan dataset CORD dari Hugging Face")
     parser.add_argument(
         "--splits",
@@ -111,7 +106,6 @@ def build_argument_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    """Muat dataset CORD, jalankan OCR, lalu tulis JSONL training CatatKas."""
     args = build_argument_parser().parse_args()
     dataset = load_cord_dataset()
     outputs = {

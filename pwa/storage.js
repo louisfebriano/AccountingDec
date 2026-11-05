@@ -269,7 +269,7 @@ export function recordSuccessfulResponse(response, source, originalText, options
   const now = options.now || new Date();
   const data = response.data;
   const isVoice = source === "voice";
-  // Pilihan popup kategori (options.category) menimpa data hasil ekstraksi.
+  
   const chosenCategory = normalizeCategory(options.category ?? data.category) ?? UNCATEGORIZED;
   const record = {
     id: options.idFactory?.() || newRecordId(now),
@@ -283,8 +283,8 @@ export function recordSuccessfulResponse(response, source, originalText, options
     note: null,
     receipt: null,
     item_name: nullableText(data.item_name),
-    // Field quantity dari dialog konfirmasi berupa string; "" harus menjadi
-    // null agar backend tidak menolaknya sebagai decimal yang tidak valid.
+    
+    
     quantity: data.quantity === "" || data.quantity === undefined || data.quantity === null
       ? null
       : data.quantity,

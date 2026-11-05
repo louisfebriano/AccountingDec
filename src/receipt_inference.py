@@ -1,4 +1,3 @@
-"""Inference OCR text memakai Soft Prompt Nota pada base Llama bersama."""
 
 from __future__ import annotations
 
@@ -28,12 +27,9 @@ class ReceiptAdapterUnavailableError(ReceiptInferenceError):
 
 
 class ReceiptOutputValidationError(ReceiptInferenceError):
-    """Model nota tidak menghasilkan satu JSON sesuai schema."""
 
     def __init__(self, message: str, raw_output: Any = None) -> None:
         super().__init__(message)
-        # Output mentah ikut dibawa agar evaluator dapat mencatat kegagalan apa
-        # adanya tanpa harus menjalankan ulang generasi.
         self.raw_output = raw_output if isinstance(raw_output, str) else None
 
 
@@ -42,7 +38,6 @@ class ReceiptGenerationError(ReceiptInferenceError):
 
 
 def validate_receipt_adapter_contract(adapter_path: str | Path) -> dict[str, Any]:
-    """Pastikan adapter nota cocok dengan base model, prompt, dan schema saat ini."""
     path = Path(adapter_path)
     adapter_config_path = path / "adapter_config.json"
     contract_path = path / config.SOFT_PROMPT_CONTRACT_FILENAME
@@ -83,7 +78,6 @@ def validate_receipt_adapter_contract(adapter_path: str | Path) -> dict[str, Any
 
 
 def parse_receipt_model_output(raw_output: str) -> dict[str, Any]:
-    """Parse seluruh output sebagai tepat satu objek JSON dengan tipe ketat."""
     try:
         payload = json.loads(raw_output.strip())
     except (AttributeError, json.JSONDecodeError) as exc:
@@ -111,8 +105,7 @@ def extract_receipt_with_llama(
     reference_date: date,
     ocr_result: Any = None,
 ) -> dict[str, Any]:
-    """Ekstrak satu nota dari teks OCR tanpa memakai regex sebagai pengganti Llama."""
-    del ocr_result  # Disediakan untuk kompatibilitas metadata OCR di masa depan.
+    del ocr_result
     validate_receipt_adapter_contract(config.RECEIPT_ADAPTER_OUTPUT_DIR)
     prompt = build_receipt_prompt(ocr_text, reference_date)
     try:

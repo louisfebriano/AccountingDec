@@ -1,4 +1,3 @@
-"""Schema API CRUD transaksi CatatKas yang kompatibel dengan data PWA."""
 
 from __future__ import annotations
 
@@ -13,7 +12,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 TransactionSource = Literal["manual", "text", "voice", "receipt"]
 TransactionType = Literal["income", "expense"]
 
-# Batas kolom transactions.category pada Supabase dan payload API.
 CATEGORY_MAX_LENGTH = 50
 
 
@@ -25,7 +23,6 @@ def _clean_optional_text(value: str | None) -> str | None:
 
 
 class ReceiptItemInput(BaseModel):
-    """Satu rincian barang hasil konfirmasi nota."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -48,7 +45,6 @@ class ReceiptItemInput(BaseModel):
 
 
 class ReceiptInput(BaseModel):
-    """Metadata dan rincian satu nota yang tidak menyimpan foto atau raw OCR."""
 
     model_config = ConfigDict(extra="ignore")
 
@@ -69,7 +65,6 @@ class ReceiptInput(BaseModel):
 
 
 class TransactionCreate(BaseModel):
-    """Payload penyimpanan satu transaksi yang sudah dikonfirmasi pengguna."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -116,7 +111,6 @@ class TransactionCreate(BaseModel):
 
 
 class TransactionUpdate(BaseModel):
-    """Field CRUD manual yang dapat diubah tanpa menghapus rincian nota."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -145,7 +139,6 @@ class TransactionUpdate(BaseModel):
 
 
 class TransactionRecord(BaseModel):
-    """Representasi transaksi yang dikembalikan ke PWA."""
 
     model_config = ConfigDict(extra="ignore")
 
@@ -171,6 +164,5 @@ class TransactionRecord(BaseModel):
 
 
 class TransactionImport(BaseModel):
-    """Migrasi atomik riwayat localStorage saat database masih kosong."""
 
     transactions: list[TransactionCreate] = Field(max_length=50)

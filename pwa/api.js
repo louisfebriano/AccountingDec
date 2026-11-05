@@ -102,7 +102,7 @@ async function sessionFetch(path, options = {}) {
     await refreshSession({ fetchImpl });
     response = await plainFetch(path, { ...options, fetchImpl });
   } catch {
-    // Respons 401 awal dipertahankan agar caller menampilkan permintaan login.
+    
   }
   return response;
 }

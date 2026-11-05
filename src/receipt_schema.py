@@ -1,4 +1,3 @@
-"""Schema ketat untuk keluaran Soft Prompt Nota."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ ReceiptNumber = StrictInt | StrictFloat
 
 
 class ReceiptItemSchema(BaseModel):
-    """Satu rincian barang yang benar-benar didukung teks OCR."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -54,7 +52,6 @@ class ReceiptItemSchema(BaseModel):
 
 
 class ReceiptExtractionSchema(BaseModel):
-    """Kontrak lengkap satu nota pembelian hasil inference Llama."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 

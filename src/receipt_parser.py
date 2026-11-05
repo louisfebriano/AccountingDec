@@ -1,4 +1,3 @@
-"""Parser deterministik untuk hasil OCR nota berbahasa Indonesia."""
 
 from __future__ import annotations
 
@@ -134,7 +133,6 @@ _COMPACT_DAMAGED_DATE_PATTERN = re.compile(
 
 @dataclass(frozen=True)
 class ReceiptLine:
-    """Satu baris OCR yang sudah diurutkan berdasarkan posisi."""
 
     text: str
     confidence: float
@@ -161,7 +159,6 @@ class ReceiptLine:
 
 
 def parse_rupiah(value: Any) -> Optional[int]:
-    """Ubah representasi nominal Rupiah menjadi integer tanpa menebak desimal."""
     text = str(value or "").strip().lower()
     if not text:
         return None
@@ -175,7 +172,6 @@ def parse_receipt_quantity(
     unit_price: Optional[int] = None,
     line_total: Optional[int] = None,
 ) -> Optional[float]:
-    """Bedakan separator desimal/ribuan quantity memakai line total bila tersedia."""
     text = re.sub(r"\s+", "", str(value or "").strip())
     if not text or not re.fullmatch(r"\d+(?:[.,]\d+)*", text):
         return None
@@ -202,7 +198,6 @@ def parse_receipt_quantity(
 
 
 def extract_rupiah_values(text: str) -> list[int]:
-    """Ambil kandidat nominal dari sebuah baris OCR."""
     return [
         value
         for match in _MONEY_PATTERN.finditer(text)
@@ -211,7 +206,6 @@ def extract_rupiah_values(text: str) -> list[int]:
 
 
 def parse_receipt_date(text: str) -> Optional[str]:
-    """Ekstrak tanggal absolut umum pada nota tanpa menebak tanggal pemindaian."""
     month_match = _DATE_MONTH_PATTERN.search(text)
     if month_match:
         day_value, month_name, year_value = month_match.groups()
@@ -247,7 +241,6 @@ def _coerce_box(value: Any) -> tuple[tuple[float, float], ...]:
 
 
 def normalize_ocr_lines(lines: Iterable[Any]) -> list[ReceiptLine]:
-    """Bersihkan, urutkan, dan gabungkan token OCR yang berada pada baris sama."""
     normalized: list[ReceiptLine] = []
     for value in lines:
         if isinstance(value, ReceiptLine):
@@ -297,7 +290,6 @@ def normalize_ocr_lines(lines: Iterable[Any]) -> list[ReceiptLine]:
 
 
 def clean_receipt_ocr_text(text: str) -> str:
-    """Rapikan error OCR umum tanpa menebak karakter nama barang yang hilang."""
     cleaned = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
     cleaned = re.sub(
         r"(?i)\baifamart\s+(?=alfamart\b)",
@@ -324,8 +316,6 @@ def clean_receipt_ocr_text(text: str) -> str:
         flags=re.IGNORECASE,
     )
 
-    # Nota tabel beresolusi rendah kadang dibaca sebagai satu paragraf. Pecah hanya
-    # pada marker struktural yang kuat agar nama barang tidak direkayasa.
     cleaned = re.sub(
         rf"(?<!^)(?<!\n)\s+(?=\d+(?:[.,]\d+)?\s*(?:{_OCR_ROW_UNIT_PATTERN})\b)",
         "\n",
@@ -338,8 +328,6 @@ def clean_receipt_ocr_text(text: str) -> str:
         cleaned,
         flags=re.IGNORECASE,
     )
-    # Struk minimarket dapat dikembalikan OCR sebagai satu paragraf. Pisahkan kasir,
-    # baris produk, dan ringkasan hanya saat pola nominalnya lengkap.
     cleaned = re.sub(
         r"(?i)(\bkasir\s*:\s*[A-Za-z0-9._-]+)\s+",
         r"\1\n",
@@ -370,7 +358,6 @@ def clean_receipt_ocr_text(text: str) -> str:
 
 
 def clean_receipt_ocr_lines(lines: Sequence[ReceiptLine]) -> list[ReceiptLine]:
-    """Terapkan pembersihan per deteksi sambil mempertahankan confidence OCR."""
     cleaned_lines: list[ReceiptLine] = []
     for line in lines:
         for text in clean_receipt_ocr_text(line.text).splitlines():
@@ -380,7 +367,6 @@ def clean_receipt_ocr_lines(lines: Sequence[ReceiptLine]) -> list[ReceiptLine]:
 
 
 def _looks_like_item_detail_line(text: str) -> bool:
-    """Kenali baris quantity/harga yang terpisah dari nama barang."""
     if _RETAIL_ITEM_AMOUNTS_PATTERN.search(text) or _parse_quantity_pattern(text):
         return True
     if not extract_rupiah_values(text):
@@ -398,7 +384,6 @@ def compact_receipt_ocr_text(
     text: str,
     receipt: Mapping[str, Any] | None = None,
 ) -> str:
-    """Ringkas OCR untuk model tanpa menghapus field transaksi yang terdeteksi."""
     cleaned = clean_receipt_ocr_text(text)
     lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
     if len(lines) <= 3:
@@ -407,8 +392,6 @@ def compact_receipt_ocr_text(
     keep: set[int] = set()
     receipt_data = dict(receipt or {})
 
-    # Dua baris teks awal biasanya nama merchant dan cabang/subjudul. Alamat,
-    # telepon, serta NPWP sesudahnya tidak perlu memenuhi context window model.
     header_count = 0
     for index, line in enumerate(lines[:6]):
         if not re.search(r"[A-Za-z]", line):
@@ -468,8 +451,6 @@ def compact_receipt_ocr_text(
         if index + 1 < len(lines) and _looks_like_item_detail_line(lines[index + 1]):
             keep.add(index + 1)
 
-    # Tanpa item atau ringkasan keuangan yang cukup jelas, jangan mengambil risiko
-    # membuang teks yang mungkin dibutuhkan model.
     if not item_names or not summary_indices:
         return cleaned
 
@@ -629,7 +610,6 @@ def _parse_quantity_pattern(
 
 
 def _item_table_bounds(lines: Sequence[ReceiptLine]) -> tuple[int, int] | None:
-    """Temukan rentang isi tabel barang berdasarkan header dan footer nota."""
     start: Optional[int] = None
     for index, line in enumerate(lines):
         compact = re.sub(r"\s+", "", line.text).lower()
@@ -661,7 +641,6 @@ def _parse_tabular_item_line(
     *,
     allow_missing_quantity: bool,
 ) -> Optional[dict[str, Any]]:
-    """Parse baris tabel ``quantity + nama + harga`` secara konservatif."""
     price_match = _TABULAR_PRICE_SUFFIX_PATTERN.search(line.text)
     if not price_match:
         return None
@@ -672,8 +651,6 @@ def _parse_tabular_item_line(
 
     prefix = line.text[: price_match.start()].strip(" -:|.")
     if extract_rupiah_values(prefix):
-        # Dua nominal atau lebih pada satu deteksi biasanya berarti beberapa kolom/
-        # item melebur. Jangan memilih nominal terakhir secara diam-diam.
         return None
     quantity: Optional[float] = None
     unit: Optional[str] = None
@@ -723,7 +700,6 @@ def _retail_item_from_match(
     match: re.Match[str],
     confidence: float,
 ) -> Optional[dict[str, Any]]:
-    """Bentuk item dari pola retail ``nama qty harga jumlah``."""
     cleaned_name = item_name.strip(" -:|.")
     if "kasir" in cleaned_name.lower():
         cleaned_name = re.sub(
@@ -756,7 +732,6 @@ def _retail_item_from_match(
 
 
 def _parse_retail_item_line(line: ReceiptLine) -> list[dict[str, Any]]:
-    """Ambil satu atau beberapa item retail yang melebur dalam satu baris OCR."""
     matches = list(_RETAIL_ITEM_AMOUNTS_PATTERN.finditer(line.text))
     items: list[dict[str, Any]] = []
     previous_end = 0
@@ -863,7 +838,6 @@ def _extract_items(lines: Sequence[ReceiptLine]) -> list[dict[str, Any]]:
 
 
 def amounts_differ(left: int, right: int) -> bool:
-    """Bandingkan nominal menggunakan toleransi Rupiah yang dipakai parser."""
     tolerance = max(100, round(max(abs(left), abs(right)) * 0.02))
     return abs(left - right) > tolerance
 
@@ -873,7 +847,6 @@ def parse_receipt(
     *,
     minimum_confidence: float = 0.5,
 ) -> dict[str, Any]:
-    """Ekstrak satu transaksi induk dan rincian item dari baris OCR nota."""
     raw_lines = normalize_ocr_lines(ocr_lines)
     raw_ocr_text = "\n".join(line.text for line in raw_lines)[:MAX_OCR_TEXT_LENGTH].strip()
     lines = clean_receipt_ocr_lines(raw_lines)
@@ -930,9 +903,6 @@ def parse_receipt(
         warnings.append("Keyakinan OCR rendah. Periksa kembali seluruh hasil nota.")
 
     line_total_sum = sum(item["line_total"] for item in items if item["line_total"] is not None)
-    # Subtotal nota seharusnya sama persis dengan penjumlahan total per item.
-    # Jangan gunakan toleransi persentase karena pada nota bernilai besar selisih
-    # ratusan ribu dapat ikut dianggap benar.
     if items and subtotal is not None and line_total_sum != subtotal:
         warnings.append("Jumlah rincian barang tidak sama dengan subtotal nota.")
 

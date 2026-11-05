@@ -1,4 +1,3 @@
-"""Koneksi PostgreSQL Supabase yang dibuat secara lazy dan aman untuk FastAPI."""
 
 from __future__ import annotations
 
@@ -21,12 +20,10 @@ _engine_lock = Lock()
 
 
 def database_is_configured() -> bool:
-    """Kembalikan True tanpa membuka koneksi bila DATABASE_URL sudah diisi."""
     return bool(config.DATABASE_URL)
 
 
 def _sqlalchemy_url(value: str) -> str:
-    """Gunakan driver psycopg 3 untuk connection string PostgreSQL Supabase."""
     if value.startswith("postgres://"):
         return "postgresql+psycopg://" + value[len("postgres://") :]
     if value.startswith("postgresql://"):
@@ -35,7 +32,6 @@ def _sqlalchemy_url(value: str) -> str:
 
 
 def get_database_engine() -> Any:
-    """Buat dan cache satu SQLAlchemy engine; koneksi fisik tetap lazy."""
     global _engine
     if not database_is_configured():
         raise DatabaseNotConfiguredError(
@@ -66,8 +62,6 @@ def get_database_engine() -> Any:
                     "connect_args": connect_args,
                 }
                 if config.DATABASE_POOL_MODE == "transaction":
-                    # Supavisor transaction mode tidak mendukung prepared statement
-                    # dan sudah melakukan pooling di sisi server.
                     connect_args["prepare_threshold"] = None
                     engine_options["poolclass"] = NullPool
                 else:
@@ -89,7 +83,6 @@ def get_database_engine() -> Any:
 
 
 def dispose_database_engine() -> None:
-    """Lepaskan pool koneksi; terutama digunakan oleh test dan shutdown server."""
     global _engine
     with _engine_lock:
         engine, _engine = _engine, None

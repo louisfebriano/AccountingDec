@@ -1,10 +1,3 @@
-"""Log berkas khusus pemrosesan input suara (Whisper + normalisasi + ekstraksi).
-
-Console uvicorn tetap menampilkan log `[voice:<id>]`; modul ini menambahkan
-salinan terstruktur satu baris JSON per tahap ke berkas agar mudah ditelusuri
-setelah sesi terminal tertutup. Teks dibatasi panjangnya dan audio/foto tidak
-pernah ditulis ke sini.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +22,6 @@ _logger_lock = threading.Lock()
 def _build_logger() -> logging.Logger:
     logger = logging.getLogger(_LOGGER_NAME)
     logger.setLevel(logging.INFO)
-    # Jangan diteruskan ke root agar baris JSON tidak tercetak dua kali.
     logger.propagate = False
     handler: logging.Handler
     try:
@@ -43,7 +35,6 @@ def _build_logger() -> logging.Logger:
         )
         handler.setFormatter(logging.Formatter("%(message)s"))
     except OSError:
-        # Disk penuh atau folder tidak dapat dibuat tidak boleh menggagalkan request.
         handler = logging.NullHandler()
     logger.addHandler(handler)
     return logger
@@ -59,7 +50,6 @@ def _get_logger() -> logging.Logger:
 
 
 def reset_voice_logger() -> None:
-    """Tutup dan buang handler lama; dipakai saat konfigurasi berubah atau di tes."""
     global _logger
     with _logger_lock:
         logger = logging.getLogger(_LOGGER_NAME)
@@ -81,7 +71,6 @@ def log_voice_event(
     stage: str,
     **fields: Any,
 ) -> None:
-    """Tulis satu baris JSON ke log suara tanpa membuat request gagal."""
     if not config.VOICE_LOG_ENABLED:
         return
     record: dict[str, Any] = {
@@ -100,6 +89,4 @@ def log_voice_event(
     try:
         _get_logger().info(json.dumps(record, ensure_ascii=False, default=str))
     except OSError:
-        # Menulis log adalah fitur pendukung; kegagalannya tidak boleh terlihat
-        # oleh pengguna atau mengubah hasil ekstraksi.
         pass

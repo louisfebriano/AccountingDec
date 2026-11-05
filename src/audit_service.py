@@ -1,4 +1,3 @@
-"""Satu audit log generik untuk seluruh fitur backend CatatKas."""
 
 from __future__ import annotations
 
@@ -16,7 +15,6 @@ class AuditSchemaError(RuntimeError):
 
 
 class AuditLogRepository:
-    """Tulis event lintas fitur ke satu tabel dengan metadata JSONB."""
 
     def __init__(self, engine: Any | None = None) -> None:
         self.engine = engine or get_database_engine()
@@ -81,7 +79,6 @@ class AuditLogRepository:
         user_agent: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> None:
-        """Tulis event dengan metadata terpilih; rahasia dan binary tidak diterima."""
         from sqlalchemy import insert
 
         table = self._table()
@@ -115,7 +112,6 @@ _repository_lock = Lock()
 
 
 def get_audit_log_repository() -> AuditLogRepository:
-    """Cache satu repository audit per proses."""
     global _repository
     if _repository is None:
         with _repository_lock:
@@ -125,7 +121,6 @@ def get_audit_log_repository() -> AuditLogRepository:
 
 
 def reset_audit_log_repository() -> None:
-    """Reset cache untuk pengujian atau perubahan konfigurasi."""
     global _repository
     with _repository_lock:
         _repository = None

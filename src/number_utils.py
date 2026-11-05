@@ -1,4 +1,3 @@
-"""Normalisasi bilangan lisan bahasa Indonesia untuk input hasil transkripsi."""
 
 import re
 from typing import Dict, List, Optional
@@ -39,7 +38,6 @@ _FRACTION_VALUES = {
 _VOICE_WORD_ALIASES = {
     "karong": "karung",
     "ristok": "restok",
-    # Whisper sering mendengar awal kata "restok" sebagai konsonan tambahan.
     "kristok": "restok",
     "kristock": "restok",
     "krestok": "restok",
@@ -55,7 +53,6 @@ _VOICE_WORD_ALIAS_PATTERN = re.compile(
 
 
 def _parse_under_hundred(words: List[str]) -> Optional[int]:
-    """Parse frasa bilangan 0-99 yang strukturnya tidak ambigu."""
     if not words:
         return 0
     if len(words) == 1:
@@ -80,7 +77,6 @@ def _parse_under_hundred(words: List[str]) -> Optional[int]:
 
 
 def _parse_under_thousand(words: List[str]) -> Optional[int]:
-    """Parse frasa bilangan 0-999."""
     if not words:
         return 0
 
@@ -103,7 +99,6 @@ def _parse_under_thousand(words: List[str]) -> Optional[int]:
 
 
 def _parse_number_phrase(phrase: str) -> Optional[int]:
-    """Ubah satu frasa bilangan Indonesia hingga skala juta menjadi integer."""
     words = phrase.lower().replace("-", " ").split()
     expanded: List[str] = []
     for word in words:
@@ -142,7 +137,6 @@ def _parse_number_phrase(phrase: str) -> Optional[int]:
 
 
 def normalize_indonesian_numbers(text: str) -> str:
-    """Ganti bilangan bulat dan pecahan-unit yang didukung dengan digit."""
     if not text:
         return text
 
@@ -165,7 +159,6 @@ def normalize_indonesian_numbers(text: str) -> str:
 
 
 def normalize_voice_transaction_text(text: str) -> str:
-    """Normalisasi variasi transkripsi transaksi lalu bilangan Indonesia."""
     if not text:
         return text
     normalized_words = _VOICE_WORD_ALIAS_PATTERN.sub(

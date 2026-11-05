@@ -1,4 +1,3 @@
-"""Integrasi Supabase Auth tanpa mengekspos session token ke JavaScript."""
 
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ class AuthConfigurationError(RuntimeError):
 
 
 class AuthServiceError(RuntimeError):
-    """Supabase Auth menolak atau gagal memproses permintaan."""
 
     def __init__(self, message: str, status_code: int = 400) -> None:
         super().__init__(message)
@@ -24,14 +22,12 @@ class AuthServiceError(RuntimeError):
 
 @dataclass(frozen=True)
 class AuthenticatedUser:
-    """Identitas minimum pengguna yang sudah diverifikasi Supabase."""
 
     id: str
     email: str | None
 
 
 def auth_is_configured() -> bool:
-    """Periksa konfigurasi Auth tanpa melakukan request jaringan."""
     return bool(config.SUPABASE_URL and config.SUPABASE_PUBLISHABLE_KEY)
 
 
@@ -83,7 +79,6 @@ async def _request(
     json: dict[str, Any] | None = None,
     access_token: str | None = None,
 ) -> dict[str, Any]:
-    """Kirim request Auth dengan timeout dan pesan error yang sudah disanitasi."""
     url = f"{config.SUPABASE_URL}{path}"
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
@@ -113,7 +108,6 @@ async def _request(
 
 
 async def register(email: str, password: str) -> dict[str, Any]:
-    """Daftarkan pengguna melalui Supabase Auth."""
     return await _request(
         "POST",
         "/auth/v1/signup",
@@ -123,7 +117,6 @@ async def register(email: str, password: str) -> dict[str, Any]:
 
 
 async def login(email: str, password: str) -> dict[str, Any]:
-    """Buat session password Supabase."""
     return await _request(
         "POST",
         "/auth/v1/token?grant_type=password",
@@ -133,7 +126,6 @@ async def login(email: str, password: str) -> dict[str, Any]:
 
 
 async def refresh(refresh_token: str) -> dict[str, Any]:
-    """Perbarui access token memakai refresh token HttpOnly."""
     return await _request(
         "POST",
         "/auth/v1/token?grant_type=refresh_token",
@@ -143,7 +135,6 @@ async def refresh(refresh_token: str) -> dict[str, Any]:
 
 
 async def get_user(access_token: str) -> AuthenticatedUser:
-    """Validasi access token ke Supabase dan kembalikan identitas minimum."""
     payload = await _request(
         "GET",
         "/auth/v1/user",
@@ -158,7 +149,6 @@ async def get_user(access_token: str) -> AuthenticatedUser:
 
 
 async def logout(access_token: str) -> None:
-    """Cabut session Supabase yang sedang aktif."""
     await _request(
         "POST",
         "/auth/v1/logout",

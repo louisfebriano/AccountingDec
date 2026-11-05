@@ -1,18 +1,18 @@
-/**
- * app.js adalah pusat state dan seluruh interaksi UI CatatKas.
- *
- * Isi berkas ini, dari atas ke bawah:
- * 1. Import modul kecil (api, storage, chart, filters, formatters, kategori).
- * 2. `elements`  : daftar elemen HTML yang dipakai berulang.
- * 3. Pemilih kategori dan dialog konfirmasi transaksi.
- * 4. Autentikasi (login, register, auto-login, logout).
- * 5. Render riwayat, ringkasan, grafik, dan filter.
- * 6. Alur tiga fitur input: teks, suara, dan foto nota.
- * 7. Form manual, detail, edit, hapus, dan inisialisasi aplikasi.
- *
- * Alur singkat: input pengguna -> panggil API -> dialog konfirmasi editable ->
- * simpan ke Supabase -> render ulang riwayat.
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import {
   ApiError,
@@ -264,34 +264,34 @@ const recorder = new RecorderSession();
 CATEGORY_PRESETS.forEach((preset) => {
   const option = document.createElement("option");
   option.value = preset;
-  // Value yang terisi ke input tetap nama polos agar normalizeCategory cocok,
-  // sedangkan label membantu pengguna membedakan preset lewat logo.
+  
+  
   option.label = categoryPresentation(preset);
   elements.categoryPresets.append(option);
 });
 
-// Popup pemilihan kategori. Muncul untuk semua input (teks, suara, nota,
-// manual, dan edit) tepat sebelum transaksi dikirim ke Supabase.
+
+
 let selectedCategory = null;
 let categoryPickResolver = null;
-// Nilai yang dipakai saat tombol Lewati/Escape ditekan: kategori lama untuk edit,
-// "Belum dikategorikan" untuk transaksi baru.
+
+
 let categoryPickKeep = UNCATEGORIZED;
 
-// Dialog konfirmasi transaksi: menggantikan popup kategori untuk teks, suara,
-// manual, dan edit. Data hasil ekstraksi / form dapat diedit sebelum disimpan.
+
+
 let pendingConfirmation = null;
 let confirmCategorySelected = null;
 let confirmCategoryKeep = UNCATEGORIZED;
 let confirmSaving = false;
 
-// Pemilih kategori pada form manual/edit. Kategori dipilih langsung di form,
-// diteruskan sudah terseleksi ke dialog konfirmasi, dan ikut disimpan.
+
+
 let manualCategorySelected = null;
 
-// Ketiga pemilih kategori (popup Scan Nota, dialog konfirmasi, dan form manual)
-// memakai bentuk chip yang sama. Dua helper di bawah membangun dan menandai chip
-// agar tidak ada tiga salinan kode yang harus diubah bersamaan.
+
+
+
 function appendCategoryChips(container, onSelect) {
   const chips = CATEGORY_PRESETS.map((preset) => {
     const chip = document.createElement("button");
@@ -430,8 +430,8 @@ function isValidDateString(value) {
     && parsed.getDate() === day;
 }
 
-// Nominal dibatasi maksimal 15 digit dan diformat dengan pemisah ribuan
-// Indonesia (titik) agar mudah dibaca di dialog konfirmasi.
+
+
 function formatNumberInput(value) {
   const digits = String(value ?? "").replace(/\D/g, "").slice(0, 15);
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -535,8 +535,8 @@ function cancelTransactionConfirmation() {
   const pending = pendingConfirmation;
   if (!pending) return;
   closeTransactionConfirmation();
-  // Teks/suara: hasil batal tanpa menyimpan apa pun. Manual/edit: buka kembali
-  // form dengan data yang sudah diketik agar tidak hilang.
+  
+  
   if (pending.source === "manual" || pending.source === "edit") {
     restoreTransactionForm(pending.snapshot || {}, pending.editingId);
   }
@@ -629,7 +629,7 @@ elements.confirmCategoryCustom.addEventListener("input", () => {
 });
 
 elements.confirmTotalPrice.addEventListener("input", () => {
-  // Simpan kembali format titik ribuan dan sembunyikan peringatan saat terisi.
+  
   const digits = rawDigits(elements.confirmTotalPrice.value);
   elements.confirmTotalPrice.value = formatNumberInput(digits);
   elements.confirmPriceWarning.hidden = Number(digits || 0) > 0;
@@ -765,7 +765,7 @@ async function tryAutomaticLogin() {
   try {
     result = await autoLoginAccount();
   } catch (error) {
-    // 403 berarti server tidak mengaktifkan mode demo; tampilkan form login biasa.
+    
     if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
       return false;
     }
@@ -1067,8 +1067,8 @@ function renderChart(transactions, bounds) {
   renderChartInsight(bounds, totals);
 }
 
-// Tinggi kanvas chart berbeda di bawah dan di atas breakpoint, jadi viewBox harus
-// digambar ulang saat layar melewatinya (rotasi hp, resize desktop).
+
+
 window.matchMedia(CHART_WIDE_MEDIA_QUERY).addEventListener("change", () => {
   renderFilteredViews();
 });
@@ -1093,8 +1093,8 @@ function refreshCategoryFilter() {
   allOption.textContent = "Semua kategori";
   const options = [allOption, ...labels.map((label) => {
     const option = document.createElement("option");
-    // value tetap nama polos agar filter mencocokkan data tersimpan, teks
-    // hanya menampilkan logo agar pilihan mudah dibedakan.
+    
+    
     option.value = label;
     option.textContent = categoryPresentation(label);
     return option;
@@ -1969,7 +1969,7 @@ if ("serviceWorker" in navigator) {
       const registration = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
       await registration.update();
     } catch {
-      // The application remains usable online when service worker registration fails.
+      
     }
   });
 }

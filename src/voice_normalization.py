@@ -1,4 +1,3 @@
-"""Koreksi typo transkrip suara memakai base Llama 3.2 secara terkendali."""
 
 from __future__ import annotations
 
@@ -26,7 +25,6 @@ _LEADING_LABEL_PATTERN = re.compile(
 
 
 def _clean_candidate(raw_output: str) -> str:
-    """Ambil satu baris jawaban dan buang wrapper yang tidak diminta."""
     candidate = str(raw_output or "").strip()
     if candidate.startswith("```"):
         candidate = re.sub(r"^```(?:text)?\s*|\s*```$", "", candidate, flags=re.I)
@@ -41,7 +39,6 @@ def _clean_candidate(raw_output: str) -> str:
 
 
 def _is_safe_correction(original: str, candidate: str) -> bool:
-    """Tolak keluaran yang mengubah angka atau menulis ulang kalimat terlalu jauh."""
     if not candidate or "{" in candidate or "}" in candidate:
         return False
     if _NUMBER_TOKEN_PATTERN.findall(original) != _NUMBER_TOKEN_PATTERN.findall(candidate):
@@ -53,7 +50,6 @@ def _is_safe_correction(original: str, candidate: str) -> bool:
 
 
 def correct_voice_transcript_with_llama(text: str) -> str:
-    """Koreksi typo dengan Llama; kembalikan input jika output tidak aman."""
     if not text or not text.strip() or not config.VOICE_LLM_NORMALIZATION_ENABLED:
         return text
 

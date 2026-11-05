@@ -103,8 +103,8 @@ export function filterTransactionsByPeriod(history, selection, today = new Date(
   };
 }
 
-// Nilai kosong berarti seluruh kategori; label memakai nama preset atau nama
-// kustom pengguna, dan transaksi tanpa kategori memakai label UNCATEGORIZED.
+
+
 export function filterTransactionsByCategory(transactions, category) {
   const label = String(category || "").trim();
   if (!label) return [...transactions];
@@ -113,8 +113,8 @@ export function filterTransactionsByCategory(transactions, category) {
   );
 }
 
-// Total dan jumlah transaksi per kategori untuk periode yang sedang aktif.
-// Transaksi berjenis unknown dikeluarkan agar sama dengan ringkasan dan grafik.
+
+
 export function summarizeCategories(transactions) {
   const grouped = new Map();
   transactions.forEach((transaction) => {

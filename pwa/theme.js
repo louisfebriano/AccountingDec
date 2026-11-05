@@ -1,7 +1,7 @@
 export const THEME_KEY = "catatkas.theme.v1";
 
-// Default selalu terang agar tampilan pertama konsisten di semua perangkat.
-// Pilihan pengguna yang sudah tersimpan tetap dihormati.
+
+
 export function resolveTheme(storedTheme) {
   return storedTheme === "dark" ? "dark" : "light";
 }

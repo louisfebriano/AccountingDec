@@ -1,4 +1,3 @@
-"""Validasi silang hasil Soft Prompt Nota terhadap OCR dan parser deterministik."""
 
 from __future__ import annotations
 
@@ -37,7 +36,6 @@ def validate_receipt_semantics(
     rule_result: Mapping[str, Any],
     ocr_text: str,
 ) -> dict[str, Any]:
-    """Bandingkan hasil Llama tanpa mengganti nilainya secara diam-diam."""
     rule_receipt = rule_result.get("receipt") or {}
     warnings = list(rule_receipt.get("warnings") or [])
     items = list(llama_receipt.get("items") or [])
@@ -156,7 +154,6 @@ def fallback_validation(
     rule_result: Mapping[str, Any],
     reason: str,
 ) -> dict[str, Any]:
-    """Tandai fallback rule-based secara eksplisit untuk respons dan log audit."""
     rule_receipt = rule_result.get("receipt") or {}
     warnings = list(rule_receipt.get("warnings") or [])
     _append_unique(warnings, reason)

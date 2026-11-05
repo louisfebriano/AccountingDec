@@ -1,4 +1,3 @@
-"""Konstruksi prompt untuk training, inference, dan baseline evaluasi."""
 
 from datetime import date
 from typing import Any
@@ -68,12 +67,6 @@ FEW_SHOT_EXAMPLES = [
 
 
 def build_inference_prompt(user_input: str, reference_date: date) -> str:
-    """
-    Prompt Soft Prompt enam field yang identik saat training dan inference.
-
-    Reference date menjadi input eksplisit agar adapter dapat mempelajari tanggal relatif
-    tanpa bergantung pada tanggal mesin yang menjalankan model.
-    """
     return (
         f"REFERENCE_DATE: {reference_date.isoformat()}\n"
         f"Kalimat: {user_input}\nJSON:"
@@ -81,7 +74,6 @@ def build_inference_prompt(user_input: str, reference_date: date) -> str:
 
 
 def build_receipt_prompt(ocr_text: str, reference_date: date) -> str:
-    """Bangun prompt OCR nota yang identik untuk training dan inference."""
     if not isinstance(ocr_text, str) or not ocr_text.strip():
         raise ValueError("OCR_TEXT harus berupa teks non-kosong.")
     normalized_ocr = ocr_text.replace("\r\n", "\n").replace("\r", "\n").strip()
@@ -97,7 +89,6 @@ def build_explicit_instruction_prompt(
     user_input: str,
     reference_date: date,
 ) -> str:
-    """Bangun baseline standalone melalui chat template resmi tokenizer Llama."""
     messages = [
         {
             "role": "system",
@@ -119,7 +110,6 @@ def build_explicit_instruction_prompt(
 
 
 def build_prompt(user_input: str, examples: list = None) -> str:
-    """Bangun prompt few-shot lengkap untuk satu input kasual."""
     examples = examples if examples is not None else FEW_SHOT_EXAMPLES
 
     example_blocks = []

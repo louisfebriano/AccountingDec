@@ -1,4 +1,3 @@
-"""Evaluator khusus output Soft Prompt Nota tanpa membuat prediksi palsu."""
 
 from __future__ import annotations
 
@@ -35,8 +34,6 @@ SCALAR_FIELDS = (
 )
 ITEM_FIELDS = ("quantity", "unit", "unit_price", "line_total")
 
-# Field transaksi yang divalidasi untuk fitur foto nota. Evaluasi memakai field
-# ini saja; tidak ada WER/CER dan field nota seperti pajak tidak divalidasi.
 RECEIPT_SIX_FIELDS = (
     "item_name",
     "quantity",
@@ -88,7 +85,6 @@ def evaluate_receipt_predictions(
     targets: Sequence[Mapping[str, Any]],
     predictions: Sequence[Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Hitung metrik receipt dari target dan prediksi yang benar-benar diberikan."""
     if len(targets) != len(predictions):
         raise ValueError("Jumlah target dan prediksi receipt harus sama.")
     valid_json = 0
@@ -151,11 +147,6 @@ def evaluate_receipt_predictions(
 
 
 def receipt_transaction_view(receipt_output: Mapping[str, Any]) -> dict[str, Any]:
-    """Bentuk enam field transaksi dari satu output nota.
-
-    Total dihitung dari rincian harga barang per item; field nota seperti pajak,
-    diskon, dan biaya layanan tidak menjadi bagian validasi.
-    """
     items = [
         item
         for item in (receipt_output.get("items") or [])
@@ -188,7 +179,6 @@ def evaluate_receipt_transaction_fields(
     targets: Sequence[Mapping[str, Any]],
     predictions: Sequence[Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Evaluasi field transaksi nota tanpa WER/CER dan tanpa field nota lain."""
     if len(targets) != len(predictions):
         raise ValueError("Jumlah target dan prediksi receipt harus sama.")
     valid_json = 0
@@ -244,7 +234,6 @@ def load_prediction_jsonl(path: str | Path) -> list[dict[str, Any]]:
 
 
 def collect_model_predictions(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Jalankan adapter nyata; error adapter diteruskan dan tidak difabrikasi."""
     predictions = []
     for line_number, row in enumerate(rows, start=1):
         try:
@@ -253,8 +242,6 @@ def collect_model_predictions(rows: Sequence[Mapping[str, Any]]) -> list[dict[st
                 date.fromisoformat(str(row["reference_date"])),
             )
         except ReceiptOutputValidationError as exc:
-            # Output di luar kontrak adalah hasil evaluasi yang sah, bukan crash:
-            # dicatat mentah supaya json_validity_rate melaporkannya apa adanya.
             print(f"[receipt-eval] baris {line_number} gagal validasi: {exc}")
             predictions.append({"raw_output": exc.raw_output or ""})
             continue

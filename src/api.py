@@ -1,16 +1,3 @@
-"""Seluruh endpoint HTTP CatatKas beserta penyajian PWA.
-
-Cara membaca berkas ini:
-1. ``require_authenticated_user``  -> menentukan siapa pengguna request ini.
-2. ``audit_backend_request``       -> mencatat setiap request fitur ke audit_logs.
-3. ``/extract``, ``/extract/audio``, ``/extract/receipt``
-   -> tiga pipeline ekstraksi (teks, suara, foto nota).
-4. ``/transactions*``              -> CRUD ke Supabase lewat transaction_repository.
-
-Menjalankan server::
-
-    uvicorn src.api:app --reload --port 8000
-"""
 
 import hmac
 import logging
@@ -77,7 +64,6 @@ from .transaction_schema import TransactionCreate, TransactionImport, Transactio
 from .voice_log import log_voice_event
 from .voice_normalization import correct_voice_transcript_with_llama
 
-# Pakai logger Uvicorn agar log INFO aplikasi tampil pada terminal API secara default.
 logger = logging.getLogger("uvicorn.error")
 
 SUPPORTED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".webm", ".ogg"}
@@ -117,14 +103,12 @@ class ExtractRequest(BaseModel):
 
 
 class AuthCredentials(BaseModel):
-    """Email dan password hanya digunakan selama request autentikasi."""
 
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 
 
 def _safe_audit_error_message(detail: object, status_code: int) -> str:
-    """Bentuk pesan audit ringkas tanpa menyalin body atau detail validasi."""
     if isinstance(detail, str) and detail.strip():
         return detail.strip()[:500]
     if status_code == 422:
@@ -133,7 +117,6 @@ def _safe_audit_error_message(detail: object, status_code: int) -> str:
 
 
 def _merge_audit_metadata(request: Request | None, **values: object) -> None:
-    """Gabungkan metadata audit tanpa menghapus identitas dari dependency auth."""
     if request is None:
         return
     metadata = dict(getattr(request.state, "audit_metadata", {}) or {})
@@ -142,7 +125,6 @@ def _merge_audit_metadata(request: Request | None, **values: object) -> None:
 
 
 def _limited_audit_text(value: object, limit: int = _AUDIT_OCR_TEXT_LIMIT) -> tuple[str, bool]:
-    """Batasi teks audit besar dan tandai jika isinya dipotong."""
     text = str(value or "")
     return text[:limit], len(text) > limit
 
@@ -152,7 +134,6 @@ async def audited_http_exception_handler(
     request: Request,
     exc: StarletteHTTPException,
 ):
-    """Simpan pesan HTTP yang aman agar dapat dipakai audit middleware."""
     request.state.audit_error_message = _safe_audit_error_message(
         exc.detail,
         exc.status_code,
@@ -165,13 +146,11 @@ async def audited_validation_exception_handler(
     request: Request,
     exc: RequestValidationError,
 ):
-    """Audit kegagalan validasi tanpa menyalin nilai input pengguna."""
     request.state.audit_error_message = "Request tidak valid."
     return await request_validation_exception_handler(request, exc)
 
 
 def _auth_http_error(exc: Exception) -> HTTPException:
-    """Petakan kegagalan Supabase Auth ke pesan API yang aman."""
     if isinstance(exc, AuthConfigurationError):
         return HTTPException(
             status_code=503,
@@ -194,7 +173,6 @@ def _cookie_samesite() -> str:
 
 
 def _set_session_cookies(response: Response, session: dict) -> None:
-    """Simpan session Supabase pada cookie HttpOnly first-party."""
     access_token = str(session.get("access_token") or "")
     refresh_token = str(session.get("refresh_token") or "")
     if not access_token or not refresh_token:
@@ -224,7 +202,6 @@ def _set_session_cookies(response: Response, session: dict) -> None:
 
 
 def _clear_session_cookies(response: Response) -> None:
-    """Hapus kedua cookie session untuk logout lokal yang deterministik."""
     common = {
         "httponly": True,
         "secure": config.AUTH_COOKIE_SECURE,
@@ -236,9 +213,6 @@ def _clear_session_cookies(response: Response) -> None:
 
 
 async def require_authenticated_user(request: Request) -> AuthenticatedUser:
-    """Validasi cookie access token dan pasang user_id untuk audit middleware."""
-    # Layanan AI di laptop menerima request dari server publik (Render) yang sudah
-    # memvalidasi session Supabase. Token ini hanya aktif bila diisi pada laptop.
     internal_token = request.headers.get(ai_proxy.INTERNAL_TOKEN_HEADER)
     expected_token = config.AI_TRUST_INTERNAL_TOKEN
     if (
@@ -261,12 +235,10 @@ async def require_authenticated_user(request: Request) -> AuthenticatedUser:
 
 
 def _should_audit(path: str) -> bool:
-    """Audit fitur backend tanpa membanjiri tabel dengan aset CSS/JS/icon."""
     return path.startswith(("/auth", "/transactions", "/extract", "/health"))
 
 
 def _write_audit_log(**values) -> None:
-    """Tulis audit tanpa membuat fitur utama gagal jika log bermasalah."""
     try:
         get_audit_log_repository().record(**values)
     except (AuditSchemaError, DatabaseNotConfiguredError, DatabaseUnavailableError):
@@ -274,7 +246,6 @@ def _write_audit_log(**values) -> None:
 
 
 def _append_background_task(response: Response, task: BackgroundTask) -> None:
-    """Tambahkan tugas audit tanpa menimpa background task milik respons."""
     if response.background is None:
         response.background = task
         return
@@ -283,7 +254,6 @@ def _append_background_task(response: Response, task: BackgroundTask) -> None:
 
 @app.middleware("http")
 async def audit_backend_request(request: Request, call_next):
-    """Catat hasil seluruh fitur backend ke satu tabel audit_logs."""
     started_at = time.perf_counter()
     response = await call_next(request)
     if not (
@@ -332,11 +302,6 @@ def _receipt_response_data(
     semantic_data: dict,
     validation: dict,
 ) -> dict:
-    """Bangun hasil nota minimum yang diedit pengguna sebelum disimpan.
-
-    Satu nota selalu menjadi satu transaksi ``expense``. Rincian barang masuk ke
-    ``receipt.items``, bukan transaksi terpisah.
-    """
     receipt = {
         "merchant_name": semantic_data.get("merchant_name"),
         "total": semantic_data.get("total"),
@@ -355,7 +320,6 @@ def _receipt_response_data(
 
 
 def _fallback_receipt_response_data(rule_result: dict, validation: dict) -> dict:
-    """Bangun respons kompatibel dengan penanda fallback yang tidak ambigu."""
     parsed_receipt = rule_result["receipt"]
     receipt = {
         "merchant_name": parsed_receipt.get("merchant_name"),
@@ -375,7 +339,6 @@ def _fallback_receipt_response_data(rule_result: dict, validation: dict) -> dict
 
 
 def extract_transaction(user_input: str, adapter_path: str = None, reference_date=None) -> dict:
-    """Delegasikan ekstraksi ke pipeline Llama yang sudah ada secara lazy."""
     from .inference import extract_transaction as run_extraction
 
     return run_extraction(
@@ -386,7 +349,6 @@ def extract_transaction(user_input: str, adapter_path: str = None, reference_dat
 
 
 async def _relay_ai_response(call) -> JSONResponse:
-    """Teruskan respons layanan AI lokal apa adanya agar kontrak PWA tidak berubah."""
     try:
         result = await call
     except AIServiceTimeoutError:
@@ -402,8 +364,6 @@ async def _relay_ai_response(call) -> JSONResponse:
             detail="Layanan AI di perangkat lokal sedang tidak aktif. Nyalakan lalu coba lagi.",
         ) from None
     if result.status_code in {401, 403}:
-        # 401 dari laptop berarti token internal tidak cocok, bukan session pengguna
-        # berakhir. Teruskan sebagai 503 agar PWA tidak mencoba refresh berulang.
         logger.error(
             "Layanan AI lokal menolak token internal (HTTP %s)",
             result.status_code,
@@ -416,7 +376,6 @@ async def _relay_ai_response(call) -> JSONResponse:
 
 
 def _database_http_error(exc: Exception) -> HTTPException:
-    """Petakan error database ke respons aman tanpa connection string/stack trace."""
     if isinstance(exc, DatabaseNotConfiguredError):
         return HTTPException(
             status_code=503,
@@ -440,7 +399,6 @@ def _database_http_error(exc: Exception) -> HTTPException:
 
 
 def _parse_reference_date(value: Optional[str]) -> Optional[date]:
-    """Validasi tanggal referensi form dengan format YYYY-MM-DD."""
     if value is None or value == "":
         return None
     if not _REFERENCE_DATE_PATTERN.fullmatch(value):
@@ -458,7 +416,6 @@ def _parse_reference_date(value: Optional[str]) -> Optional[date]:
 
 
 def _resolve_audio_suffix(file: UploadFile) -> str:
-    """Validasi format upload tanpa memakai nama pengguna sebagai path."""
     extension = Path(file.filename or "").suffix.lower()
     if extension in SUPPORTED_AUDIO_EXTENSIONS:
         return extension
@@ -473,7 +430,6 @@ def _resolve_audio_suffix(file: UploadFile) -> str:
 
 
 def _delete_temp_file(path: Path) -> None:
-    """Hapus file audio sementara tanpa menutupi hasil request."""
     try:
         path.unlink(missing_ok=True)
     except OSError:
@@ -481,7 +437,6 @@ def _delete_temp_file(path: Path) -> None:
 
 
 def _resolve_receipt_upload(file: UploadFile) -> tuple[str, str]:
-    """Validasi kecocokan ekstensi dan MIME type gambar nota."""
     extension = Path(file.filename or "").suffix.lower()
     extension_format = RECEIPT_EXTENSION_FORMATS.get(extension)
     content_format = RECEIPT_CONTENT_TYPE_FORMATS.get(
@@ -501,7 +456,6 @@ def _resolve_receipt_upload(file: UploadFile) -> tuple[str, str]:
 
 
 async def _save_receipt_upload(file: UploadFile, suffix: str) -> Path:
-    """Simpan upload nota secara terbatas ke nama file sementara acak."""
     temp_path: Optional[Path] = None
     total_size = 0
     try:
@@ -537,7 +491,6 @@ async def _save_receipt_upload(file: UploadFile, suffix: str) -> Path:
 
 
 async def _save_upload_to_temp(file: UploadFile, suffix: str) -> Path:
-    """Salin upload terbatas ukuran ke file sementara bernama acak."""
     temp_path: Optional[Path] = None
     total_size = 0
     try:
@@ -581,7 +534,6 @@ def warmup():
 
 @app.on_event("startup")
 def warn_auto_login():
-    """Ingatkan operator bahwa akun demo dapat dipakai tanpa login."""
     if not config.AUTO_LOGIN_ENABLED:
         return
     logger.warning(
@@ -597,7 +549,6 @@ async def register_user(
     request: Request,
     response: Response,
 ):
-    """Daftarkan akun Supabase dan buat cookie jika konfirmasi email tidak wajib."""
     request.state.audit_metadata = {
         "user_email": str(credentials.email),
         "method": "register",
@@ -609,8 +560,6 @@ async def register_user(
         )
     except (AuthConfigurationError, AuthServiceError) as exc:
         raise _auth_http_error(exc) from None
-    # REST Supabase mengembalikan UserSchema langsung ketika konfirmasi email aktif,
-    # tetapi mengembalikan AccessTokenResponse.user ketika auto-confirm aktif.
     user_payload = session.get("user") or (session if session.get("id") else {})
     user_id = str(user_payload.get("id") or "").strip() or None
     if not user_id:
@@ -639,7 +588,6 @@ async def login_user(
     request: Request,
     response: Response,
 ):
-    """Login Supabase dan simpan token hanya dalam cookie HttpOnly."""
     request.state.audit_metadata = {
         "user_email": str(credentials.email),
         "method": "login",
@@ -671,7 +619,6 @@ async def login_user(
 
 @app.post("/auth/auto-login", name="auth.auto-login")
 async def auto_login_user(request: Request, response: Response):
-    """Login otomatis dengan akun demo bila diaktifkan pada konfigurasi server."""
     if not config.AUTO_LOGIN_ENABLED:
         raise HTTPException(
             status_code=403,
@@ -716,7 +663,6 @@ async def auto_login_user(request: Request, response: Response):
 
 @app.post("/auth/refresh", name="auth.refresh")
 async def refresh_user_session(request: Request, response: Response):
-    """Perbarui session tanpa mengekspos refresh token ke frontend."""
     refresh_token = request.cookies.get(config.AUTH_REFRESH_COOKIE_NAME)
     if not refresh_token:
         raise HTTPException(status_code=401, detail="Session login telah berakhir.")
@@ -749,7 +695,6 @@ async def refresh_user_session(request: Request, response: Response):
 
 @app.get("/auth/me", name="auth.me")
 async def current_user(user: AuthenticatedUser = Depends(require_authenticated_user)):
-    """Kembalikan identitas session aktif tanpa token."""
     return {
         "success": True,
         "data": {"user": {"id": user.id, "email": user.email}},
@@ -759,7 +704,6 @@ async def current_user(user: AuthenticatedUser = Depends(require_authenticated_u
 
 @app.post("/auth/logout", name="auth.logout")
 async def logout_user(request: Request, response: Response):
-    """Cabut session Supabase dan selalu hapus cookie lokal."""
     access_token = request.cookies.get(config.AUTH_ACCESS_COOKIE_NAME)
     try:
         if access_token:
@@ -807,13 +751,6 @@ async def extract(
 
 
 def _normalize_voice_input(transcript: str, request_id: str) -> tuple[str, str, str]:
-    """Ubah transkrip mentah menjadi kalimat yang siap diekstrak.
-
-    Dua tahap: koreksi typo dengan Llama base (boleh dimatikan lewat konfigurasi),
-    lalu normalisasi bilangan lisan ("seratus dua puluh ribu" menjadi "120000").
-
-    Return ``(teks_hasil_koreksi, teks_normal, nama_metode)``.
-    """
     corrected = transcript
     method = "rule_based"
     if config.VOICE_LLM_NORMALIZATION_ENABLED:
@@ -821,7 +758,6 @@ def _normalize_voice_input(transcript: str, request_id: str) -> tuple[str, str, 
             corrected = correct_voice_transcript_with_llama(transcript)
             method = "llama_3.2_base_and_rule_based"
         except Exception as exc:
-            # Koreksi Llama bersifat opsional: transkrip asli tetap dipakai.
             method = "rule_based_fallback"
             logger.exception(
                 "[voice:%s] Koreksi typo Llama gagal; memakai fallback",
@@ -837,7 +773,6 @@ def _normalize_voice_input(transcript: str, request_id: str) -> tuple[str, str, 
 
 
 def _voice_response(result: dict, transcript: str, normalized_text: str) -> dict:
-    """Bentuk respons suara yang dipakai PWA (transkrip + enam field)."""
     return {
         "success": result.get("success", False),
         "source": "voice",
@@ -856,7 +791,6 @@ async def extract_audio(
     user: AuthenticatedUser = Depends(require_authenticated_user),
     request: Request = None,
 ):
-    """Transkripsikan satu rekaman dan ekstrak satu transaksi terstruktur."""
     audit_input = {
         "reference_date": reference_date,
         "audio": {
@@ -869,8 +803,6 @@ async def extract_audio(
     audit_input["audio"]["format"] = suffix.removeprefix(".")
     temp_path: Optional[Path] = None
     request_id = uuid.uuid4().hex[:8]
-    # request_id yang sama dipakai pada console, logs/voice.log, dan audit_logs
-    # sehingga satu pemrosesan suara dapat ditelusuri dari berkas ke database.
     _merge_audit_metadata(
         request,
         method="voice",
@@ -911,7 +843,6 @@ async def extract_audio(
                 detail="Tidak ditemukan ucapan yang dapat dikenali pada audio",
             )
 
-        # Tahap 1: rapikan kalimat (koreksi typo + bilangan lisan).
         corrected_text, normalized_text, normalization_method = await run_in_threadpool(
             _normalize_voice_input,
             transcript,
@@ -936,7 +867,6 @@ async def extract_audio(
             normalization_method=normalization_method,
         )
 
-        # Tahap 2: kalimat hasil normalisasi masuk ke pipeline teks yang sama.
         result = await run_in_threadpool(
             extract_transaction,
             normalized_text,
@@ -993,12 +923,6 @@ def _audit_receipt_ocr(
     audit_input: dict,
     parsed: dict,
 ) -> tuple[str, str]:
-    """Simpan teks OCR (dibatasi panjangnya) pada audit.
-
-    Return ``(teks_untuk_model, teks_penuh_ocr)``. Model boleh menerima versi
-    ringkas agar tidak melebihi batas token, sedangkan teks penuh tetap
-    dikembalikan ke PWA untuk ditampilkan apa adanya.
-    """
     full_ocr_text = str(parsed.get("ocr_text") or "")
     compact_ocr_text = str(parsed.get("ocr_model_text") or full_ocr_text)
     model_ocr_text = (
@@ -1026,7 +950,6 @@ def _log_receipt_diagnostics(
     full_ocr_text: str,
     request_id: str,
 ) -> None:
-    """Catat ringkasan OCR dan parser ke console agar mudah ditelusuri."""
     rule_receipt = parsed["receipt"]
     ocr_diagnostics = parsed.get("ocr_diagnostics") or {}
     logger.info(
@@ -1059,10 +982,6 @@ def _build_receipt_extraction(
     reference_date: date,
     request_id: str,
 ) -> tuple[dict, str, dict]:
-    """Pilih Soft Prompt Nota atau fallback rule-based.
-
-    Return ``(data_respons, nama_metode, hasil_validasi)``.
-    """
     if not config.RECEIPT_LLM_ENABLED:
         validation = fallback_validation(
             parsed,
@@ -1134,7 +1053,6 @@ async def extract_receipt_endpoint(
     user: AuthenticatedUser = Depends(require_authenticated_user),
     request: Request = None,
 ):
-    """Baca satu foto nota dan kembalikan kandidat untuk konfirmasi pengguna."""
     audit_input = {
         "reference_date": reference_date,
         "image": {"content_type": file.content_type},
@@ -1240,7 +1158,6 @@ def health():
 
 @app.get("/health/database", name="health.database")
 def database_health():
-    """Periksa konfigurasi dan koneksi Supabase tanpa membuka rahasia koneksi."""
     if not database_is_configured():
         raise HTTPException(
             status_code=503,
@@ -1259,7 +1176,6 @@ def database_health():
 
 @app.get("/health/auth", name="health.auth")
 def auth_health():
-    """Periksa kelengkapan konfigurasi Supabase Auth tanpa mengirim key."""
     if not auth_is_configured():
         raise HTTPException(
             status_code=503,
@@ -1274,7 +1190,6 @@ def list_transactions(
     limit: int = Query(default=500, ge=1, le=500),
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ):
-    """Ambil riwayat transaksi dari Supabase, termasuk rincian nota."""
     try:
         records = get_transaction_repository().list(user.id, limit=limit)
     except (
@@ -1298,7 +1213,6 @@ def get_transaction(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ):
-    """Ambil satu detail transaksi berdasarkan UUID."""
     try:
         record = get_transaction_repository().get(str(transaction_id), user.id)
     except (
@@ -1324,7 +1238,6 @@ def create_transaction_record(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ):
-    """Simpan satu transaksi terkonfirmasi ke Supabase."""
     try:
         record = get_transaction_repository().create(payload, user.id)
     except (
@@ -1350,7 +1263,6 @@ def import_local_transactions(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ):
-    """Migrasikan maksimal 50 transaksi lokal jika database masih kosong."""
     try:
         records = get_transaction_repository().import_if_empty(
             payload.transactions, user.id
@@ -1383,7 +1295,6 @@ def update_transaction_record(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ):
-    """Perbarui transaksi tanpa menghapus receipt items yang sudah tersimpan."""
     try:
         record = get_transaction_repository().update(
             str(transaction_id), payload, user.id
@@ -1419,7 +1330,6 @@ def delete_transaction_record(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ):
-    """Hapus transaksi dan seluruh rincian notanya secara atomik."""
     try:
         get_transaction_repository().delete(str(transaction_id), user.id)
     except (
@@ -1448,7 +1358,6 @@ def clear_transaction_records(
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_user),
 ):
-    """Hapus seluruh riwayat CatatKas dari Supabase."""
     try:
         deleted = get_transaction_repository().clear(user.id)
     except (
@@ -1470,6 +1379,4 @@ def clear_transaction_records(
     }
 
 
-# Mount terakhir agar route API di atas tetap memiliki prioritas dan tidak tertutup
-# fallback HTML milik PWA.
 app.mount("/", StaticFiles(directory=PWA_DIR, html=True), name="pwa")

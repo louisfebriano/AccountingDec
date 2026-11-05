@@ -1,4 +1,3 @@
-"""Layanan OCR nota lokal berbasis PaddleOCR yang dimuat secara lazy."""
 
 from __future__ import annotations
 
@@ -31,7 +30,6 @@ _model_lock = Lock()
 
 
 def get_receipt_ocr_model() -> Any:
-    """Muat dan cache satu instance PaddleOCR tanpa memengaruhi startup API."""
     global _ocr_model
     if _ocr_model is None:
         with _model_lock:
@@ -61,7 +59,6 @@ def get_receipt_ocr_model() -> Any:
 
 
 def validate_receipt_image(path: Path, expected_format: str | None = None) -> str:
-    """Validasi isi gambar menggunakan decoder, bukan hanya nama atau MIME type."""
     try:
         from PIL import Image
 
@@ -88,7 +85,6 @@ def validate_receipt_image(path: Path, expected_format: str | None = None) -> st
 
 
 def _deskew_safely(image: Any) -> Any:
-    """Koreksi kemiringan kecil bila OpenCV tersedia; abaikan estimasi berisiko."""
     try:
         import cv2
         import numpy as np
@@ -110,7 +106,6 @@ def _deskew_safely(image: Any) -> Any:
 
 
 def preprocess_receipt_image(source_path: Path) -> Path:
-    """Perbaiki orientasi, resolusi, kontras, dan kemiringan untuk OCR."""
     from PIL import Image, ImageEnhance, ImageOps, ImageStat
 
     try:
@@ -156,7 +151,6 @@ def preprocess_receipt_image(source_path: Path) -> Path:
 
 
 def create_threshold_receipt_variant(source_path: Path) -> Path | None:
-    """Buat varian threshold adaptif; kembalikan None bila varian tidak aman dibuat."""
     output_path: Path | None = None
     try:
         import cv2
@@ -191,7 +185,6 @@ def create_threshold_receipt_variant(source_path: Path) -> Path | None:
 
 
 def _line_from_entry(entry: Any) -> dict[str, Any] | None:
-    """Normalisasi bentuk keluaran PaddleOCR 2.x menjadi kontrak internal."""
     if not isinstance(entry, (list, tuple)) or len(entry) < 2:
         return None
     box, value = entry[0], entry[1]
@@ -210,7 +203,6 @@ def _line_from_entry(entry: Any) -> dict[str, Any] | None:
 
 
 def normalize_paddle_result(result: Any) -> list[dict[str, Any]]:
-    """Ambil baris, confidence, dan koordinat dari hasil OCR yang didukung."""
     if not result:
         return []
     pages: Iterable[Any] = result if isinstance(result, (list, tuple)) else [result]
@@ -227,7 +219,6 @@ def normalize_paddle_result(result: Any) -> list[dict[str, Any]]:
 
 
 def score_ocr_candidate(lines: Sequence[dict[str, Any]]) -> float:
-    """Nilai hasil OCR berdasarkan struktur, confidence, keyword, dan nominal."""
     if not lines:
         return float("-inf")
     texts = [str(line.get("text") or "") for line in lines]
@@ -264,7 +255,6 @@ def score_ocr_candidate(lines: Sequence[dict[str, Any]]) -> float:
 def select_best_ocr_lines(
     candidates: Sequence[Sequence[dict[str, Any]]],
 ) -> tuple[list[dict[str, Any]], int, list[float]]:
-    """Pilih pass OCR terbaik tanpa menggabungkan teks dari pass berbeda."""
     if not candidates:
         return [], 0, []
     scores = [score_ocr_candidate(candidate) for candidate in candidates]
@@ -273,7 +263,6 @@ def select_best_ocr_lines(
 
 
 def extract_receipt(path: Path) -> dict[str, Any]:
-    """Praproses gambar, jalankan OCR, lalu parse satu transaksi nota."""
     processed_paths: list[Path] = []
     try:
         processed_path = preprocess_receipt_image(path)

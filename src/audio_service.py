@@ -1,4 +1,3 @@
-"""Layanan speech-to-text bahasa Indonesia berbasis faster-whisper."""
 
 import re
 from pathlib import Path
@@ -12,7 +11,6 @@ _model_lock = Lock()
 
 
 def get_whisper_model() -> Any:
-    """Muat model Whisper secara lazy dan cache satu instance untuk seluruh proses."""
     global _whisper_model
 
     if _whisper_model is None:
@@ -29,7 +27,6 @@ def get_whisper_model() -> Any:
 
 
 def transcribe_audio(audio_path: Union[str, Path]) -> str:
-    """Transkripsikan audio Indonesia dan gabungkan segmennya menjadi teks bersih."""
     model = get_whisper_model()
     segments, _info = model.transcribe(
         str(audio_path),

@@ -1,12 +1,9 @@
-"""Klasifikasi rule-based arah transaksi UMKM dari teks pengguna."""
 
 import re
 from typing import Iterable, Literal, Pattern
 
 TransactionType = Literal["income", "expense", "unknown"]
 
-# Frasa di bawah sengaja hanya berisi sinyal arah transaksi yang kuat. Kata ambigu
-# seperti "bayar", "transfer", "masuk", dan "keluar" ditangani lewat konteks khusus.
 INCOME_PHRASES = (
     "jual",
     "menjual",
@@ -41,10 +38,6 @@ EXPENSE_PHRASES = (
     "bayar bahan",
 )
 
-# "stok <nama barang>" => restock/pembelian stok = pengeluaran. Kata "stok"
-# TIDAK dipakai sebagai frasa bebas agar kalimat laporan pemasukan seperti
-# "Stok habis, semua laku 300rb" tidak berubah menjadi ambigu: penanda yang
-# mengecualikan menangani frasa kondisi stok (habis/kosong/menipis/masih/tinggal).
 _STOCK_RESTOCK_PATTERN = re.compile(
     r"\b(?:stok|stock)\s+"
     r"(?!habis|kosong|menipis|abisin|masih|tinggal|banyak|sedikit|sudah|dah)\b"
@@ -52,9 +45,6 @@ _STOCK_RESTOCK_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Nominal rupiah untuk aturan arah transaksi. Kuantitas seperti "10 karung" atau
-# "2 dus" sengaja tidak dianggap nominal, sehingga tidak berubah menjadi uang
-# masuk/keluar hanya karena ada angka di dekat kata kerja.
 _NOMINAL_PATTERN = (
     r"(?:rp\s*)?(?:"
     r"\d{1,3}(?:\s\d{3})+"
@@ -63,15 +53,10 @@ _NOMINAL_PATTERN = (
     r")\b"
 )
 
-# "masuk 300rb", "dapet 150rb", "terima 250rb" adalah uang masuk bagi pemilik
-# usaha. Pemilik usaha mencatat arus kasnya sendiri, jadi kata "masuk" sudah
-# cukup jelas sebagai pemasukan tanpa perlu frase "duit masuk".
 _INFLOW_VERB_PATTERN = re.compile(
     rf"\b(?:masuk|dapet|dapat|nerima|menerima|terima)\s+{_NOMINAL_PATTERN}"
 )
 
-# Pesanan/pembeli yang datang adalah pemasukan. "saya order bahan" tidak ikut
-# tertangkap karena pola ini mensyaratkan tanda pesanan masuk.
 _ORDER_INCOME_PATTERN = re.compile(
     r"\b(?:"
     r"ada\s+(?:yang\s+)?(?:order|mesan|pesan)"
@@ -80,7 +65,6 @@ _ORDER_INCOME_PATTERN = re.compile(
     r")\b"
 )
 
-# Aturan konteks membedakan siapa yang membayar dan tujuan pembayarannya.
 INCOME_CONTEXT_PATTERNS = (
     re.compile(r"\b(?:pelanggan|pembeli)\s+(?:sudah\s+)?(?:bayar|membayar)\b"),
     re.compile(r"\bmenerima\s+pembayaran\s+dari\s+(?:pelanggan|pembeli)\b"),
@@ -93,10 +77,6 @@ _CUSTOMER_PURCHASE_PATTERN = re.compile(
 )
 _PURCHASE_PATTERN = re.compile(r"\b(?:beli|membeli)\b")
 
-# "bayar 75rb buat listrik" / "bayar wifi 300rb": nominal dapat berada di antara
-# kata kerja dan tujuan pembayaran, jadi aturan "bayar <tujuan>" lama perlu
-# dilengkapi. Daftar tujuan sengaja terbatas pada biaya usaha agar pembayaran
-# pelanggan (mis. "Pelanggan bayar pesanan 150rb") tetap dibaca sebagai pemasukan.
 _PAYMENT_PURPOSE_PATTERN = re.compile(
     r"\b(?:bayar|membayar|byr)\b.{0,60}?"
     r"\b(?:listrik|air|wifi|internet|sewa|kontrakan|lapak|gaji|bahan|supplier|"
@@ -104,9 +84,6 @@ _PAYMENT_PURPOSE_PATTERN = re.compile(
     r"parkir|pajak|iuran)\b"
 )
 
-# "keluar 25 ribu" adalah uang keluar pemilik usaha. Nominal wajib ada supaya
-# kata "keluar" pada konteks lain (mis. "barang keluar gudang") tidak otomatis
-# dianggap pengeluaran.
 _OUTFLOW_VERB_PATTERN = re.compile(rf"\bkeluar\s+{_NOMINAL_PATTERN}")
 
 EXPENSE_CONTEXT_PATTERNS = (
@@ -136,13 +113,11 @@ GENERAL_INCOME_PHRASES = (
 
 
 def _normalize_for_matching(text: str) -> str:
-    """Ubah tanda baca menjadi spasi agar pencocokan frasa tetap berbatas kata."""
     normalized = re.sub(r"[^\w]+", " ", text.casefold(), flags=re.UNICODE)
     return re.sub(r"\s+", " ", normalized).strip()
 
 
 def _compile_phrase_pattern(phrases: Iterable[str]) -> Pattern[str]:
-    """Kompilasi daftar frasa menjadi regex dengan batas kata eksplisit."""
     alternatives = []
     for phrase in sorted(phrases, key=len, reverse=True):
         words = [re.escape(word) for word in phrase.split()]
@@ -160,12 +135,10 @@ _ITEM_SALE_SIGNAL_PATTERN = re.compile(
 
 
 def _matches_context(text: str, patterns: Iterable[Pattern[str]]) -> bool:
-    """Return True apabila salah satu aturan konteks cocok."""
     return any(pattern.search(text) is not None for pattern in patterns)
 
 
 def classify_transaction_type(text: str) -> TransactionType:
-    """Klasifikasikan teks sebagai income, expense, atau unknown."""
     if not text or not text.strip():
         return "unknown"
 
@@ -188,9 +161,8 @@ def classify_transaction_type(text: str) -> TransactionType:
         return "unknown"
     return "income" if has_income else "expense"
 
-
+#tanpa model
 def is_general_income_transaction(text: str) -> bool:
-    """Cek pemasukan umum yang tidak menyatakan penjualan barang secara eksplisit."""
     if classify_transaction_type(text) != "income":
         return False
     normalized = _normalize_for_matching(text)

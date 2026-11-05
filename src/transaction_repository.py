@@ -1,4 +1,3 @@
-"""Repository PostgreSQL untuk transaksi, nota, dan rincian barang CatatKas."""
 
 from __future__ import annotations
 
@@ -27,7 +26,6 @@ class TransactionConflictError(ValueError):
 
 @dataclass(frozen=True)
 class DatabaseTables:
-    """Tabel hasil reflection agar kode mengikuti schema Supabase yang sudah dibuat."""
 
     transactions: Any
     receipts: Any
@@ -49,7 +47,6 @@ def _required_foreign_key(
     target_table: str,
     target_column: str,
 ) -> None:
-    """Pastikan relasi database memakai kolom lokal dan target yang benar."""
     for foreign_key in table.foreign_keys:
         try:
             if (
@@ -76,7 +73,6 @@ def _filtered_values(table: Any, values: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _database_id(column: Any, value: str) -> Any:
-    """Gunakan UUID object hanya bila dialect column memang memintanya."""
     try:
         if column.type.python_type is uuid.UUID:
             return uuid.UUID(str(value))
@@ -86,7 +82,6 @@ def _database_id(column: Any, value: str) -> Any:
 
 
 def _date_only(value: Any) -> date:
-    """Normalisasi DATE/TIMESTAMP database menjadi tanggal transaksi."""
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
@@ -100,7 +95,6 @@ def _date_only(value: Any) -> date:
 
 
 class TransactionRepository:
-    """CRUD atomik yang tidak menyimpan audio, foto, raw OCR, atau raw output model."""
 
     def __init__(self, engine: Any | None = None) -> None:
         self.engine = engine or get_database_engine()
@@ -193,7 +187,6 @@ class TransactionRepository:
         return self._tables_cache
 
     def check_connection(self) -> None:
-        """Verifikasi koneksi dan ketiga tabel tanpa memodifikasi data."""
         from sqlalchemy import text
 
         self._tables()
@@ -285,7 +278,6 @@ class TransactionRepository:
         return transaction_id
 
     def create(self, payload: TransactionCreate, user_id: str) -> dict[str, Any]:
-        """Simpan transaksi beserta nota dan items dalam satu commit."""
         try:
             with self.engine.begin() as connection:
                 transaction_id = self._insert(connection, payload, user_id)
@@ -302,7 +294,6 @@ class TransactionRepository:
         payloads: list[TransactionCreate],
         user_id: str,
     ) -> list[dict[str, Any]]:
-        """Migrasikan localStorage sekali dan atomik hanya saat tabel masih kosong."""
         from sqlalchemy import func, select
 
         tables = self._tables()
@@ -455,7 +446,6 @@ class TransactionRepository:
         return [self._serialize_transaction(row, receipts, items) for row in rows]
 
     def list(self, user_id: str, *, limit: int = 500) -> list[dict[str, Any]]:
-        """Ambil riwayat terbaru beserta nested receipt items."""
         try:
             with self.engine.connect() as connection:
                 return self._list(connection, user_id, limit=limit)
@@ -505,7 +495,6 @@ class TransactionRepository:
         payload: TransactionUpdate,
         user_id: str,
     ) -> dict[str, Any]:
-        """Perbarui field transaksi induk dan pertahankan rincian nota."""
         from sqlalchemy import select, update
 
         tables = self._tables()
@@ -588,7 +577,6 @@ class TransactionRepository:
         )
 
     def delete(self, transaction_id: str, user_id: str) -> None:
-        """Hapus transaksi serta detail nota secara atomik."""
         from sqlalchemy import delete, select
 
         tables = self._tables()
@@ -621,7 +609,6 @@ class TransactionRepository:
             ) from exc
 
     def clear(self, user_id: str) -> int:
-        """Hapus semua riwayat transaksi aplikasi dan kembalikan jumlahnya."""
         from sqlalchemy import delete, select
 
         tables = self._tables()
@@ -657,7 +644,6 @@ _repository_lock = Lock()
 
 
 def get_transaction_repository() -> TransactionRepository:
-    """Buat satu repository per proses setelah DATABASE_URL tersedia."""
     global _repository
     if _repository is None:
         with _repository_lock:
@@ -667,7 +653,6 @@ def get_transaction_repository() -> TransactionRepository:
 
 
 def reset_transaction_repository() -> None:
-    """Reset cache repository untuk test atau pergantian konfigurasi."""
     global _repository
     with _repository_lock:
         _repository = None

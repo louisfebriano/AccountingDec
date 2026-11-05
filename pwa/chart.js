@@ -198,7 +198,7 @@ export function aggregateWeeklyTransactions(history, today = new Date()) {
   return points;
 }
 
-/** Aggregate transaction totals using the same date bounds as the history filter. */
+
 export function aggregateTransactionsByPeriod(history, bounds, today = new Date()) {
   const resolvedBounds = resolveChartBounds(history, bounds, today);
   const start = parseDateKey(resolvedBounds.start);
@@ -227,9 +227,9 @@ export function aggregateTransactionsByPeriod(history, bounds, today = new Date(
   return { points, granularity, bounds: resolvedBounds };
 }
 
-// Lebar SVG selalu 100% panel, jadi tingginya ikut lebar layar. Di layar lebar
-// kanvas dipendekkan 20%; di hp ruangnya sudah sempit, jadi rasio penuh
-// dipertahankan supaya grafik tidak jadi terlalu ceper.
+
+
+
 export const CHART_WIDE_HEIGHT = 216;
 export const CHART_COMPACT_HEIGHT = 270;
 export const CHART_WIDE_MEDIA_QUERY = "(min-width: 480px)";
@@ -426,5 +426,5 @@ export function renderTransactionChart(svg, points, options = {}) {
   return { income, expense };
 }
 
-// Kept as a compatibility alias for existing imports and tests.
+
 export const renderWeeklyChart = renderTransactionChart;

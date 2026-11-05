@@ -1,4 +1,3 @@
-"""Siapkan dataset Soft Prompt Nota dari gambar dan anotasi yang diverifikasi."""
 
 from __future__ import annotations
 
@@ -34,7 +33,6 @@ class ReceiptDatasetPreparationError(ValueError):
 
 
 def parse_reference_date(value: str) -> date:
-    """Parse tanggal ISO untuk CLI dengan pesan kesalahan yang ringkas."""
     try:
         return date.fromisoformat(value)
     except ValueError as exc:
@@ -44,7 +42,6 @@ def parse_reference_date(value: str) -> date:
 
 
 def discover_receipt_images(image_dir: str | Path) -> list[tuple[str, Path]]:
-    """Temukan gambar; file langsung di root dianggap sebagai split train."""
     root = Path(image_dir)
     if not root.exists():
         return []
@@ -73,7 +70,6 @@ def _safe_slug(value: str) -> str:
 
 
 def receipt_id_for_image(image_path: Path, digest: str) -> str:
-    """Buat ID stabil dari nama dan isi gambar, bukan path absolut pengguna."""
     return f"real-{_safe_slug(image_path.stem)}-{digest[:12]}"
 
 
@@ -119,7 +115,6 @@ def build_annotation_draft(
     parsed: Mapping[str, Any],
     digest: str,
 ) -> dict[str, Any]:
-    """Bentuk anotasi yang wajib diperiksa manusia sebelum dikompilasi."""
     receipt = parsed.get("receipt")
     receipt = receipt if isinstance(receipt, Mapping) else {}
     warnings = [str(value) for value in receipt.get("warnings") or []]
@@ -179,7 +174,6 @@ def prepare_receipt_annotations(
     *,
     overwrite: bool = False,
 ) -> dict[str, Any]:
-    """Jalankan OCR sekali per gambar dan buat draft anotasi terpisah."""
     image_root = Path(image_dir)
     annotation_root = Path(annotation_dir)
     created: list[Path] = []
@@ -252,7 +246,6 @@ def annotation_to_training_row(
     image_root: Path,
     verify_image: bool = True,
 ) -> dict[str, Any] | None:
-    """Konversi satu anotasi verified ke kontrak JSONL training yang ketat."""
     if annotation.get("schema_version") != ANNOTATION_SCHEMA_VERSION:
         raise ReceiptDatasetPreparationError(
             f"{annotation_path}: schema_version tidak didukung."
@@ -336,7 +329,6 @@ def build_real_receipt_datasets(
     *,
     verify_images: bool = True,
 ) -> dict[str, Any]:
-    """Validasi anotasi manusia lalu tulis tiga JSONL nyata secara atomik."""
     annotation_root = Path(annotation_dir)
     image_root = Path(image_dir)
     rows_by_split: dict[str, list[dict[str, Any]]] = {

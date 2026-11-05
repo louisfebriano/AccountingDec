@@ -1,6 +1,3 @@
-"""
-Pipeline inference: input kalimat kasual -> output JSON terstruktur.
-"""
 
 import json
 import warnings
@@ -17,8 +14,6 @@ from .transaction_type import (
 )
 from .validation import validate_transaction_context
 
-# Warning ini harmless: PEFT prompt tuning memang nggak pakai position_ids
-# (virtual token nggak punya posisi asli dalam sequence), jadi aman di-suppress.
 warnings.filterwarnings(
     "ignore", message="Position ids are not supported for parameter efficient tuning*"
 )
@@ -36,9 +31,6 @@ UNKNOWN_TRANSACTION_TYPE_ERROR = (
     "atau pengeluaran yang lebih jelas."
 )
 GENERATION_STOP_STRINGS = [".Kalimat:", "\n\n", "\nKalimat", "Kalimat:"]
-# Soft Prompt Nota kadang mengulang penanda prompt setelah objek JSON selesai.
-# JSON satu baris tidak pernah memuat newline mentah, jadi penanda ini aman
-# dipakai sebagai batas berhenti tanpa memotong output yang sah.
 RECEIPT_GENERATION_STOP_STRINGS = [
     "\nJSON",
     "\nINSTRUCTION:",
@@ -48,7 +40,6 @@ RECEIPT_GENERATION_STOP_STRINGS = [
 
 
 def _extract_general_income(user_input: str, reference_date=None) -> dict:
-    """Selesaikan pemasukan umum secara deterministik tanpa memanggil Llama."""
     total_price = extract_price_from_text(user_input)
     if total_price is None:
         return {
@@ -86,13 +77,10 @@ def _extract_general_income(user_input: str, reference_date=None) -> dict:
 
 
 def get_pipeline(adapter_path: str = None):
-    """Load model+tokenizer sekali saja (cache), dipanggil dari API."""
     global _tokenizer, _model
     if _model is None:
         with _pipeline_lock:
             if _model is None:
-                # Import berat (torch/transformers/peft) sengaja dilakukan di sini agar
-                # server tanpa GPU tetap bisa mengimpor src.api untuk mode proxy AI.
                 from .model_utils import load_model_for_inference, load_tokenizer
 
                 _tokenizer = load_tokenizer()
@@ -101,7 +89,6 @@ def get_pipeline(adapter_path: str = None):
 
 
 def _ensure_adapter_loaded(model, adapter_name: str, adapter_path: str | None) -> None:
-    """Muat adapter tambahan satu kali pada PeftModel yang sama."""
     peft_config = getattr(model, "peft_config", {})
     if adapter_name in peft_config:
         return
@@ -124,7 +111,6 @@ def generate_with_adapter(
     max_new_tokens: int | None = None,
     stop_strings: list[str] | None = None,
 ) -> str:
-    """Pilih adapter dan generate secara atomik agar request tidak tertukar."""
     import torch
 
     with _generation_lock:
@@ -168,7 +154,6 @@ def generate_with_base_model(
     max_new_tokens: int,
     transaction_adapter_path: str | None = None,
 ) -> str:
-    """Generate chat Llama dasar tanpa Soft Prompt pada model cache yang sama."""
     import torch
 
     with _generation_lock:
@@ -197,21 +182,6 @@ def generate_with_base_model(
 
 
 def extract_transaction(user_input: str, adapter_path: str = None, reference_date=None) -> dict:
-    """Ubah satu kalimat kasual menjadi satu transaksi terstruktur.
-
-    Urutan pengecekan, dari yang paling murah ke yang paling mahal:
-
-    1. Konteks: kalimat harus memuat angka dan kata transaksi/pola harga.
-    2. Arah transaksi: classifier rule-based menentukan income/expense. Nilai
-       ``unknown`` langsung menghentikan pipeline sehingga model tidak dimuat.
-    3. Pemasukan umum tanpa rincian barang diselesaikan tanpa model.
-    4. Prompt dikirim ke Llama + Soft Prompt transaksi.
-    5. Output model dirapikan dan divalidasi oleh ``parse_and_validate``.
-
-    Return ``{"success", "input", "data", "error", "raw_output", "out_of_context"}``.
-    """
-    # Validasi konteks dulu SEBELUM panggil model -- hemat komputasi kalau kalimatnya
-    # jelas bukan transaksi, dan responnya lebih cepat + jelas alasannya ke user.
     is_valid, reason = validate_transaction_context(user_input)
     if not is_valid:
         return {

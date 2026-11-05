@@ -1,9 +1,3 @@
-"""Klien HTTP ke layanan AI CatatKas yang berjalan di laptop via Cloudflare Tunnel.
-
-Modul ini hanya dipakai ketika ``AI_SERVICE_URL`` diisi, yaitu pada server publik
-(Render) yang tidak memiliki GPU. Pipeline AI tetap dijalankan oleh kode yang sama
-(``src.api``) di laptop, sehingga logika ekstraksi tidak berubah.
-"""
 
 from __future__ import annotations
 
@@ -31,14 +25,12 @@ class AIServiceTimeoutError(AIServiceError):
 
 @dataclass(frozen=True)
 class AIResponse:
-    """Respons mentah layanan AI yang diteruskan apa adanya ke klien PWA."""
 
     status_code: int
     payload: Mapping[str, Any]
 
 
 def ai_service_is_configured() -> bool:
-    """True bila server ini meneruskan ekstraksi ke layanan AI di laptop."""
     return bool(config.AI_SERVICE_URL)
 
 
@@ -63,7 +55,6 @@ def _timeout() -> httpx.Timeout:
 
 
 async def _send(path: str, **kwargs: Any) -> AIResponse:
-    """Kirim satu request dan ubah kegagalan jaringan menjadi error domain."""
     try:
         async with httpx.AsyncClient(timeout=_timeout()) as client:
             response = await client.post(
@@ -90,7 +81,6 @@ async def _send(path: str, **kwargs: Any) -> AIResponse:
 
 
 async def extract_text(text: str, reference_date: str | None) -> AIResponse:
-    """Teruskan input teks ke pipeline Llama di laptop."""
     return await _send(
         "/extract",
         json={"text": text, "reference_date": reference_date},
@@ -103,7 +93,6 @@ async def extract_audio(
     content_type: str,
     reference_date: str | None,
 ) -> AIResponse:
-    """Teruskan satu rekaman suara ke layanan AI lokal."""
     data: dict[str, str] = {}
     if reference_date:
         data["reference_date"] = reference_date
@@ -120,7 +109,6 @@ async def extract_receipt(
     content_type: str,
     reference_date: str | None,
 ) -> AIResponse:
-    """Teruskan satu foto nota ke layanan AI lokal."""
     data: dict[str, str] = {}
     if reference_date:
         data["reference_date"] = reference_date

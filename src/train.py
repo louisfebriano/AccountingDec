@@ -1,12 +1,3 @@
-"""
-Training soft prompt tuning.
-
-Format target efektif selalu enam field. transaction_type harus sudah tersedia native
-di data sumber; hanya date yang diselesaikan ulang terhadap reference_date aktif
-sebelum tokenisasi.
-
-Jalankan: python -m src.train
-"""
 
 import json
 import random
@@ -47,7 +38,6 @@ def load_training_rows(
     base_path: str,
     augmentation_path: Optional[str] = None,
 ) -> list:
-    """Gabungkan data utama dan augmentasi opsional tanpa mengubah file asal."""
     rows = load_jsonl(base_path)
     if augmentation_path and Path(augmentation_path).is_file():
         rows.extend(load_jsonl(augmentation_path))
@@ -55,7 +45,6 @@ def load_training_rows(
 
 
 def prepare_training_example(example: Mapping, reference_date: date) -> dict:
-    """Selesaikan date terhadap reference_date dan validasi target enam field."""
     user_input = example.get("input")
     source_output = example.get("output")
     if not isinstance(user_input, str) or not user_input.strip():
@@ -90,7 +79,6 @@ def build_training_reference_dates(
     variants: int,
     step_days: int,
 ) -> list[date]:
-    """Bangun beberapa reference date agar adapter tidak menghafal satu tanggal."""
     if variants < 1:
         raise ValueError("TRAIN_REFERENCE_DATE_VARIANTS minimal 1.")
     if step_days < 1:
@@ -105,7 +93,6 @@ def prepare_training_rows(
     rows: Sequence[Mapping],
     reference_dates: date | Sequence[date],
 ) -> tuple[list[dict], list[str]]:
-    """Siapkan contoh valid dan laporkan input ambigu yang dikeluarkan."""
     references = (
         [reference_dates]
         if isinstance(reference_dates, date)
@@ -133,7 +120,6 @@ def validate_curated_annotations(
     source_rows: Sequence[Mapping],
     prepared_rows: Sequence[Mapping],
 ) -> None:
-    """Pastikan validation enam field tidak diam-diam dikoreksi saat dimuat."""
     if len(source_rows) != len(prepared_rows):
         raise ValueError("Validation mengandung contoh ambigu atau tidak valid.")
     for index, (source, prepared) in enumerate(
@@ -162,7 +148,6 @@ def assert_no_exact_input_overlap(
     first_name: str,
     second_name: str,
 ) -> None:
-    """Tolak leakage teks input persis antar-split."""
     def normalize(value: object) -> str:
         return re.sub(r"\s+", " ", str(value).strip()).casefold()
 
@@ -183,7 +168,6 @@ def split_training_rows(
     validation_ratio: float,
     seed: int,
 ) -> tuple[list[dict], list[dict]]:
-    """Buat split validation terstratifikasi tanpa memakai dataset evaluasi akhir."""
     if not 0 < validation_ratio < 1:
         raise ValueError("TRAIN_VALIDATION_RATIO harus lebih dari 0 dan kurang dari 1.")
 
@@ -212,7 +196,6 @@ def split_training_rows(
 
 
 def balance_training_rows(rows: Sequence[dict], seed: int) -> list[dict]:
-    """Oversample kelas minoritas pada split training saja."""
     randomizer = random.Random(seed)
     groups: dict[str, list[dict]] = {"income": [], "expense": []}
     for row in rows:
@@ -233,7 +216,6 @@ def balance_training_rows(rows: Sequence[dict], seed: int) -> list[dict]:
 
 
 def format_example(example: dict, tokenizer):
-    """Gabungkan prompt Soft Prompt dan target enam field."""
     reference_date = date.fromisoformat(example["reference_date"])
     prompt = build_inference_prompt(example["input"], reference_date)
     target = _dict_to_json_str(example["output"])
@@ -366,7 +348,7 @@ def main():
         output_dir="checkpoints",
         num_train_epochs=config.NUM_EPOCHS,
         per_device_train_batch_size=config.BATCH_SIZE,
-        gradient_accumulation_steps=4,  # simulasikan batch lebih besar tanpa nambah VRAM
+        gradient_accumulation_steps=4,
         gradient_checkpointing=True,
         learning_rate=config.LEARNING_RATE,
         logging_steps=10,

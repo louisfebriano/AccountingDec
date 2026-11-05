@@ -1,9 +1,3 @@
-"""Evaluasi empat konfigurasi ekstraksi transaksi.
-
-Base Llama memakai explicit instruction melalui chat template, sedangkan adapter
-Soft Prompt tetap memakai format prompt yang digunakan saat training. Masing-masing
-raw output digunakan ulang oleh varian post-processing.
-"""
 
 from __future__ import annotations
 
@@ -84,7 +78,6 @@ class ModelEvaluationError(RuntimeError):
 
 
 def validate_soft_prompt_contract(adapter_path: str | Path) -> dict[str, Any]:
-    """Tolak adapter lama agar evaluasi enam field tidak memberi hasil menyesatkan."""
     contract_path = Path(adapter_path) / config.SOFT_PROMPT_CONTRACT_FILENAME
     if not contract_path.is_file():
         raise ModelEvaluationError(
@@ -107,7 +100,6 @@ def validate_soft_prompt_contract(adapter_path: str | Path) -> dict[str, Any]:
 
 
 def load_jsonl(path: str | Path) -> list[dict[str, Any]]:
-    """Muat JSONL dan sertakan nomor baris pada pesan data yang rusak."""
     rows: list[dict[str, Any]] = []
     with Path(path).open("r", encoding="utf-8") as stream:
         for line_number, line in enumerate(stream, start=1):
@@ -129,7 +121,6 @@ def load_jsonl(path: str | Path) -> list[dict[str, Any]]:
 
 
 def validate_evaluation_dataset(dataset: Sequence[Mapping[str, Any]]) -> None:
-    """Pastikan setiap contoh memiliki input dan ground truth enam field lengkap."""
     if not dataset:
         raise DatasetValidationError("Dataset evaluasi kosong.")
 
@@ -172,12 +163,10 @@ def validate_evaluation_dataset(dataset: Sequence[Mapping[str, Any]]) -> None:
 
 
 def _reject_nonstandard_json_constant(value: str) -> None:
-    """Tolak NaN/Infinity yang diterima parser Python tetapi bukan JSON standar."""
     raise ValueError(f"Konstanta JSON non-standar: {value}")
 
 
 def parse_raw_json(raw_output: Any) -> dict[str, Any]:
-    """Parse keluaran model persis apa adanya tanpa ekstraksi atau perbaikan."""
     if not isinstance(raw_output, str):
         return {
             "valid_json": False,
@@ -209,7 +198,6 @@ def apply_system_postprocessing(
     user_input: str,
     reference_date: date,
 ) -> dict[str, Any]:
-    """Terapkan classifier dan parser produksi pada keluaran model yang sudah ada."""
     if not isinstance(raw_output, str):
         return {
             "valid_json": False,
@@ -232,7 +220,7 @@ def apply_system_postprocessing(
             reference_date=reference_date,
             transaction_type=transaction_type,
         )
-    except Exception as exc:  # pragma: no cover - perlindungan batas integrasi
+    except Exception as exc:
         return {
             "valid_json": False,
             "prediction": None,
@@ -250,7 +238,6 @@ def apply_system_postprocessing(
 
 
 def _as_decimal(value: Any) -> Decimal | None:
-    """Ubah representasi angka sederhana menjadi Decimal untuk perbandingan."""
     if isinstance(value, bool) or value is None:
         return None
     if isinstance(value, (int, float, Decimal)):
@@ -269,7 +256,6 @@ def _as_decimal(value: Any) -> Decimal | None:
 
 
 def values_match(field: str, target: Any, prediction: Any) -> bool:
-    """Bandingkan nilai dengan normalisasi ringan yang tidak mengekstrak informasi."""
     if prediction is _MISSING:
         return False
     if target is None or prediction is None:
@@ -293,7 +279,6 @@ def score_prediction(
     prediction: Mapping[str, Any] | None,
     valid_json: bool,
 ) -> dict[str, Any]:
-    """Hitung TP/FP/FN dan kecocokan enam field untuk satu contoh."""
     field_matches = {field: False for field in FIELDS}
     tp = fp = fn = 0
 
@@ -329,7 +314,6 @@ def evaluate_configuration(
     predictions: Sequence[Mapping[str, Any]],
     max_error_examples: int = 20,
 ) -> dict[str, Any]:
-    """Agregasikan lima metrik penelitian untuk satu konfigurasi."""
     if len(dataset) != len(predictions):
         raise ValueError("Jumlah prediksi harus sama dengan jumlah data uji.")
 
@@ -439,7 +423,6 @@ def evaluate_from_raw_outputs(
     reference_date: date,
     max_error_examples: int = 20,
 ) -> dict[str, dict[str, Any]]:
-    """Bangun empat konfigurasi dari dua kumpulan keluaran mentah."""
     validate_evaluation_dataset(dataset)
     required_sources = {
         definition["raw_source"] for definition in CONFIGURATIONS.values()
@@ -467,7 +450,6 @@ def evaluate_from_raw_outputs(
 
 
 def _clear_model_memory() -> None:
-    """Bersihkan cache setelah referensi model dilepas oleh pemanggil."""
     gc.collect()
     try:
         import torch
@@ -486,11 +468,10 @@ def _run_inference_pass(
     reference_date: date,
     prompt_mode: str,
 ) -> list[dict[str, Any]]:
-    """Jalankan satu model secara deterministik untuk seluruh data uji."""
     try:
         import torch
         from transformers import set_seed
-    except ImportError as exc:  # pragma: no cover - bergantung lingkungan model
+    except ImportError as exc:
         raise ModelEvaluationError(f"Dependensi model belum tersedia: {exc}") from exc
 
     set_seed(seed)
@@ -540,7 +521,6 @@ def collect_raw_model_outputs(
     seed: int,
     reference_date: date,
 ) -> dict[str, list[dict[str, Any]]]:
-    """Hasilkan dua lintasan inferensi dengan dua kali pemuatan model."""
     try:
         from .model_utils import (
             load_base_model,
@@ -600,7 +580,6 @@ def build_dataset_audit(
     evaluation_path: str | Path,
     training_path: str | Path | None,
 ) -> dict[str, Any]:
-    """Audit overlap teks dan cakupan field tanpa mengubah data evaluasi."""
     audit: dict[str, Any] = {
         "evaluation_path": str(evaluation_path),
         "total_examples": len(dataset),
@@ -684,7 +663,6 @@ def build_report(
     seed: int,
     results: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Susun laporan JSON yang dapat diaudit dan dipakai dalam skripsi."""
     aggregate_income_count = sum(
         is_general_income_transaction(example["input"]) for example in dataset
     )
@@ -785,7 +763,6 @@ def build_report(
 
 
 def print_summary(report: Mapping[str, Any]) -> None:
-    """Tampilkan tabel metrik utama dan akurasi per field di terminal."""
     results = report["configurations"]
     label_width = 42
     print("\nHASIL EVALUASI EMPAT KONFIGURASI")
@@ -823,7 +800,6 @@ def print_summary(report: Mapping[str, Any]) -> None:
 
 
 def write_report(report: Mapping[str, Any], output_path: str | Path) -> Path:
-    """Simpan laporan JSON dan buat direktori tujuan bila belum ada."""
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as stream:
@@ -841,7 +817,6 @@ def evaluate(
     max_error_examples: int = 20,
     raw_outputs_by_model: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
 ) -> dict[str, Any]:
-    """Jalankan evaluasi lengkap; raw_outputs dapat diinjeksi untuk unit test."""
     if reference_date is None:
         raise ValueError("reference_date wajib diisi agar evaluasi dapat direproduksi.")
 

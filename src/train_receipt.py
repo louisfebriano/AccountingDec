@@ -1,8 +1,3 @@
-"""Training PEFT Prompt Tuning khusus OCR nota.
-
-Jalankan secara eksplisit dengan ``python -m src.train_receipt`` setelah ketiga
-dataset receipt tersedia. Modul ini tidak pernah dipanggil saat startup API.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +32,6 @@ RECEIPT_DATASET_KEYS = {
 
 
 def load_receipt_jsonl(path: str | Path) -> list[dict[str, Any]]:
-    """Muat JSONL dan berikan lokasi baris yang rusak secara eksplisit."""
     source = Path(path)
     if not source.is_file():
         raise FileNotFoundError(f"Dataset receipt tidak ditemukan: {source}")
@@ -64,7 +58,6 @@ def load_receipt_jsonl(path: str | Path) -> list[dict[str, Any]]:
 
 
 def load_optional_receipt_jsonl(path: str | Path | None) -> list[dict[str, Any]]:
-    """Muat dataset tambahan jika ada; file kosong diperlakukan belum disiapkan."""
     if path is None or not str(path).strip():
         return []
     source = Path(path)
@@ -74,7 +67,6 @@ def load_optional_receipt_jsonl(path: str | Path | None) -> list[dict[str, Any]]
 
 
 def validate_receipt_training_row(row: Any) -> dict[str, Any]:
-    """Validasi satu contoh tanpa memperbaiki target secara otomatis."""
     if not isinstance(row, Mapping):
         raise TypeError("Baris dataset harus objek JSON.")
     unknown = set(row) - RECEIPT_DATASET_KEYS
@@ -138,7 +130,6 @@ def assert_no_receipt_dataset_overlap(
     first_name: str,
     second_name: str,
 ) -> None:
-    """Tolak overlap OCR persis maupun receipt/template yang sama antar-split."""
     first_inputs = {_normalized_ocr(row.get("input")) for row in first_rows}
     input_overlap = first_inputs & {
         _normalized_ocr(row.get("input")) for row in second_rows
@@ -162,7 +153,6 @@ def validate_receipt_splits(
     validation_rows: Sequence[Mapping[str, Any]],
     evaluation_rows: Sequence[Mapping[str, Any]],
 ) -> None:
-    """Periksa seluruh pasangan split sebelum model atau GPU dimuat."""
     assert_no_receipt_dataset_overlap(train_rows, validation_rows, "train", "validation")
     assert_no_receipt_dataset_overlap(train_rows, evaluation_rows, "train", "evaluation")
     assert_no_receipt_dataset_overlap(
@@ -174,7 +164,6 @@ def validate_receipt_splits(
 
 
 def _canonical_training_output(value: Mapping[str, Any]) -> dict[str, Any]:
-    """Pulihkan tipe target yang dapat diubah oleh serialisasi Arrow Dataset."""
     output = dict(value)
     items = []
     for raw_item in output.get("items") or []:
@@ -188,7 +177,6 @@ def _canonical_training_output(value: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def format_receipt_example(example: Mapping[str, Any], tokenizer: Any) -> dict[str, Any]:
-    """Gabungkan prompt receipt dan target JSON memakai kontrak yang sama."""
     output = _canonical_training_output(dict(example["output"]))
     model_ocr_text = compact_receipt_ocr_text(
         str(example["input"]),
@@ -218,7 +206,6 @@ def format_receipt_example(example: Mapping[str, Any], tokenizer: Any) -> dict[s
 
 
 def ensure_receipt_training_memory(torch_module: Any) -> tuple[float, float] | None:
-    """Gagal lebih awal jika proses lain menyisakan VRAM terlalu sedikit."""
     if not torch_module.cuda.is_available():
         return None
     torch_module.cuda.empty_cache()
@@ -237,7 +224,6 @@ def ensure_receipt_training_memory(torch_module: Any) -> tuple[float, float] | N
 
 
 def receipt_training_precision(torch_module: Any) -> tuple[bool, bool]:
-    """Pilih BF16 pada GPU yang mendukung, lalu FP16 sebagai fallback CUDA."""
     cuda_available = torch_module.cuda.is_available()
     use_bf16 = cuda_available and torch_module.cuda.is_bf16_supported()
     return use_bf16, cuda_available and not use_bf16
@@ -246,7 +232,6 @@ def receipt_training_precision(torch_module: Any) -> tuple[bool, bool]:
 def build_receipt_contract(
     train_rows: Sequence[Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Bangun metadata audit adapter tanpa mengklaim metrik evaluasi."""
     return {
         "contract_version": config.RECEIPT_SOFT_PROMPT_CONTRACT_VERSION,
         "base_model": config.BASE_MODEL_NAME,
@@ -275,7 +260,6 @@ def build_receipt_contract(
 
 
 def main() -> None:
-    """Validasi split, latih Soft Prompt Nota, lalu simpan adapter terpisah."""
     import torch
 
     parser = argparse.ArgumentParser(description="Training Soft Prompt Nota CatatKas")
