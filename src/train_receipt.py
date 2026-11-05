@@ -17,7 +17,7 @@ from .prompt_utils import (
     build_receipt_prompt,
     _dict_to_json_str,
 )
-from .receipt_parser import compact_receipt_ocr_text, parse_receipt
+from .receipt_parser import compact_receipt_ocr_text, parse_receipt, strip_receipt_header
 from .receipt_schema import RECEIPT_SCHEMA_FIELDS, ReceiptSixFieldSchema
 
 
@@ -92,7 +92,8 @@ def model_ocr_text(ocr_text: str) -> str:
         for line in ocr_text.splitlines()
         if line.strip()
     ]
-    return compact_receipt_ocr_text(ocr_text, parse_receipt(lines).get("receipt"))
+    compacted = compact_receipt_ocr_text(ocr_text, parse_receipt(lines).get("receipt"))
+    return strip_receipt_header(compacted) if config.RECEIPT_OCR_STRIP_HEADER else compacted
 
 
 def validate_receipt_training_row(row: Any) -> dict[str, Any]:

@@ -145,6 +145,10 @@ RECEIPT_OCR_COMPACT_FOR_MODEL = os.getenv(
     "RECEIPT_OCR_COMPACT_FOR_MODEL",
     "true",
 ).lower() in {"1", "true", "yes", "on"}
+RECEIPT_OCR_STRIP_HEADER = os.getenv(
+    "RECEIPT_OCR_STRIP_HEADER",
+    "false",
+).lower() in {"1", "true", "yes", "on"}
 RECEIPT_OCR_DET_BOX_THRESHOLD = float(
     os.getenv("RECEIPT_OCR_DET_BOX_THRESHOLD", "0.30")
 )

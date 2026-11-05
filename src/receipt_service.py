@@ -12,6 +12,7 @@ from . import config
 from .receipt_parser import (
     clean_receipt_ocr_text,
     compact_receipt_ocr_text,
+    strip_receipt_header,
     extract_rupiah_values,
     parse_receipt,
 )
@@ -293,6 +294,8 @@ def extract_receipt(path: Path) -> dict[str, Any]:
             parsed.get("ocr_text") or "",
             parsed.get("receipt"),
         )
+        if config.RECEIPT_OCR_STRIP_HEADER:
+            parsed["ocr_model_text"] = strip_receipt_header(parsed["ocr_model_text"])
         parsed["ocr_diagnostics"] = {
             "passes": len(candidates),
             "selected_pass": selected_pass,

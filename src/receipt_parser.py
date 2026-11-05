@@ -458,6 +458,51 @@ def compact_receipt_ocr_text(
     return compacted if compacted and len(compacted) < len(cleaned) else cleaned
 
 
+_HEADER_LINE_PATTERN = re.compile(
+    r"\b(?:no\.?\s*(?:struk|nota|meja|table)|nomor|invoice|receipt|bon|kasir|cashier|"
+    r"tgl|tanggal|date|jam|waktu|hp|fax|email|www)\b|"
+    r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{1,2}:\d{2}\b|"
+    r"(?:\+62|\b0)\d[\d\s-]{6,}",
+    re.IGNORECASE,
+)
+_SUMMARY_LINE_PATTERN = re.compile(
+    r"\b(?:sub\s*total|total|disc(?:ount)?|diskon|pajak|ppn|tax|service|bayar|"
+    r"tunai|cash|kembali(?:an)?)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_header_line(line: str) -> bool:
+    return bool(_COMPACT_NOISE_PATTERN.search(line) or _HEADER_LINE_PATTERN.search(line))
+
+
+def _has_item_name(line: str) -> bool:
+    text = re.sub(rf"\b(?:{_OCR_ROW_UNIT_PATTERN}|rp)\b", " ", line, flags=re.IGNORECASE)
+    return bool(re.search(r"[A-Za-z]{3,}", text))
+
+
+def strip_receipt_header(text: str) -> str:
+    """Buang info toko sebelum barang pertama; jika ragu, teks dibiarkan utuh."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    first_item = None
+    for index, line in enumerate(lines):
+        if _is_header_line(line) or not extract_rupiah_values(line):
+            continue
+        if _SUMMARY_LINE_PATTERN.search(line):
+            return text
+        # Nama barang bisa berada satu baris di atas baris harga.
+        first_item = index if _has_item_name(line) else index - 1
+        break
+    if first_item is None or first_item < 0:
+        return text
+    kept = [
+        line
+        for line in lines[:first_item]
+        if re.search(r"\d", line) and not _is_header_line(line)
+    ]
+    return "\n".join(kept + lines[first_item:])
+
+
 def _label_value(lines: Sequence[ReceiptLine], pattern: str) -> Optional[int]:
     matcher = re.compile(pattern, re.IGNORECASE)
     for index, line in enumerate(lines):
