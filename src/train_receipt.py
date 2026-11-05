@@ -17,8 +17,8 @@ from .prompt_utils import (
     build_receipt_prompt,
     _dict_to_json_str,
 )
-from .receipt_parser import compact_receipt_ocr_text
-from .receipt_schema import RECEIPT_SCHEMA_FIELDS, ReceiptExtractionSchema
+from .receipt_parser import compact_receipt_ocr_text, parse_receipt
+from .receipt_schema import RECEIPT_SCHEMA_FIELDS, ReceiptSixFieldSchema
 
 
 RECEIPT_DATASET_KEYS = {
@@ -66,6 +66,35 @@ def load_optional_receipt_jsonl(path: str | Path | None) -> list[dict[str, Any]]
     return load_receipt_jsonl(source)
 
 
+def to_six_field_output(output: Any) -> Any:
+    """Ubah anotasi nota format lama menjadi daftar barang enam field."""
+    if not isinstance(output, Mapping) or set(output) == {"items"}:
+        return output
+    return {
+        "items": [
+            {
+                "item_name": item.get("item_name"),
+                "quantity": item.get("quantity"),
+                "unit": item.get("unit"),
+                "total_price": item.get("line_total"),
+                "date": output.get("date"),
+                "transaction_type": "expense",
+            }
+            for item in output.get("items") or []
+        ]
+    }
+
+
+def model_ocr_text(ocr_text: str) -> str:
+    """Padatkan OCR dengan parser, sama seperti produksi, tanpa melihat label."""
+    lines = [
+        {"text": line.strip(), "confidence": 1.0}
+        for line in ocr_text.splitlines()
+        if line.strip()
+    ]
+    return compact_receipt_ocr_text(ocr_text, parse_receipt(lines).get("receipt"))
+
+
 def validate_receipt_training_row(row: Any) -> dict[str, Any]:
     if not isinstance(row, Mapping):
         raise TypeError("Baris dataset harus objek JSON.")
@@ -87,8 +116,8 @@ def validate_receipt_training_row(row: Any) -> dict[str, Any]:
     except ValueError as exc:
         raise ValueError("reference_date harus tanggal YYYY-MM-DD yang valid.") from exc
 
-    validated_output = ReceiptExtractionSchema.model_validate(
-        row["output"],
+    validated_output = ReceiptSixFieldSchema.model_validate(
+        to_six_field_output(row["output"]),
         strict=True,
     ).model_dump()
     prepared = {
@@ -173,17 +202,13 @@ def _canonical_training_output(value: Mapping[str, Any]) -> dict[str, Any]:
             item["quantity"] = int(quantity)
         items.append(item)
     output["items"] = items
-    return ReceiptExtractionSchema.model_validate(output, strict=True).model_dump()
+    return ReceiptSixFieldSchema.model_validate(output, strict=True).model_dump()
 
 
 def format_receipt_example(example: Mapping[str, Any], tokenizer: Any) -> dict[str, Any]:
     output = _canonical_training_output(dict(example["output"]))
-    model_ocr_text = compact_receipt_ocr_text(
-        str(example["input"]),
-        output,
-    )
     prompt = build_receipt_prompt(
-        model_ocr_text,
+        model_ocr_text(str(example["input"])),
         date.fromisoformat(str(example["reference_date"])),
     )
     target = _dict_to_json_str(output)
@@ -203,6 +228,25 @@ def format_receipt_example(example: Mapping[str, Any], tokenizer: Any) -> dict[s
         )
     tokenized["labels"] = tokenized["input_ids"].copy()
     return tokenized
+
+
+def keep_rows_within_token_limit(
+    rows: Sequence[Mapping[str, Any]],
+    tokenizer: Any,
+    split_name: str,
+) -> list[Mapping[str, Any]]:
+    """Buang nota yang terlalu panjang secara terbuka; targetnya tidak dipotong."""
+    kept = []
+    for row in rows:
+        try:
+            format_receipt_example(row, tokenizer)
+        except ValueError:
+            continue
+        kept.append(row)
+    print(f"{split_name}: {len(rows) - len(kept)} nota melebihi batas token dilewati.")
+    if not kept:
+        raise ValueError(f"Tidak ada nota {split_name} yang muat dalam batas token.")
+    return kept
 
 
 def ensure_receipt_training_memory(torch_module: Any) -> tuple[float, float] | None:
@@ -236,7 +280,7 @@ def build_receipt_contract(
         "contract_version": config.RECEIPT_SOFT_PROMPT_CONTRACT_VERSION,
         "base_model": config.BASE_MODEL_NAME,
         "fields": list(RECEIPT_SCHEMA_FIELDS),
-        "schema": ReceiptExtractionSchema.model_json_schema(),
+        "schema": ReceiptSixFieldSchema.model_json_schema(),
         "prompt_format": RECEIPT_PROMPT_FORMAT,
         "training_reference_dates": sorted(
             {str(row["reference_date"]) for row in train_rows}
@@ -304,6 +348,12 @@ def main() -> None:
     tokenizer = load_tokenizer()
     model = load_model_for_training(
         prompt_tuning_init_text=config.RECEIPT_PROMPT_TUNING_INIT_TEXT,
+    )
+    train_rows = keep_rows_within_token_limit(train_rows, tokenizer, "train")
+    validation_rows = keep_rows_within_token_limit(
+        validation_rows,
+        tokenizer,
+        "validation",
     )
     train_dataset = Dataset.from_list(list(train_rows))
     train_dataset = train_dataset.map(

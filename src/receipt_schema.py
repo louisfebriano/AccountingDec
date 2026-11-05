@@ -10,15 +10,17 @@ from pydantic import BaseModel, ConfigDict, StrictFloat, StrictInt, field_valida
 ReceiptNumber = StrictInt | StrictFloat
 
 
-class ReceiptItemSchema(BaseModel):
+class ReceiptSixFieldItemSchema(BaseModel):
+    """Satu barang nota dengan enam field yang sama seperti input teks dan suara."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
     item_name: str
     quantity: ReceiptNumber | None
     unit: str | None
-    unit_price: StrictInt | None
-    line_total: StrictInt | None
+    total_price: StrictInt | None
+    date: str | None
+    transaction_type: Literal["expense"]
 
     @field_validator("item_name")
     @classmethod
@@ -33,8 +35,7 @@ class ReceiptItemSchema(BaseModel):
     def normalize_unit(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        value = value.strip()
-        return value or None
+        return value.strip() or None
 
     @field_validator("quantity")
     @classmethod
@@ -43,36 +44,12 @@ class ReceiptItemSchema(BaseModel):
             raise ValueError("quantity harus lebih besar dari nol")
         return value
 
-    @field_validator("unit_price", "line_total")
+    @field_validator("total_price")
     @classmethod
-    def validate_item_amount(cls, value: int | None) -> int | None:
+    def validate_total_price(cls, value: int | None) -> int | None:
         if value is not None and value < 0:
-            raise ValueError("nominal item tidak boleh negatif")
+            raise ValueError("total_price tidak boleh negatif")
         return value
-
-
-class ReceiptExtractionSchema(BaseModel):
-
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    merchant_name: str | None
-    receipt_number: str | None
-    date: str | None
-    items: list[ReceiptItemSchema]
-    subtotal: StrictInt | None
-    discount: StrictInt | None
-    tax: StrictInt | None
-    service_charge: StrictInt | None
-    total: StrictInt | None
-    transaction_type: Literal["expense"]
-
-    @field_validator("merchant_name", "receipt_number")
-    @classmethod
-    def normalize_optional_text(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        value = value.strip()
-        return value or None
 
     @field_validator("date")
     @classmethod
@@ -84,20 +61,25 @@ class ReceiptExtractionSchema(BaseModel):
         except (TypeError, ValueError) as exc:
             raise ValueError("date harus berformat YYYY-MM-DD atau null") from exc
 
+
+class ReceiptSixFieldSchema(BaseModel):
+    """Satu nota sebagai daftar barang enam field, tanpa merchant atau pajak."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    items: list[ReceiptSixFieldItemSchema]
+
     @field_validator("items")
     @classmethod
-    def validate_items(cls, value: list[ReceiptItemSchema]) -> list[ReceiptItemSchema]:
+    def validate_items(
+        cls,
+        value: list[ReceiptSixFieldItemSchema],
+    ) -> list[ReceiptSixFieldItemSchema]:
         if len(value) > 50:
             raise ValueError("items maksimal 50 baris")
         return value
 
-    @field_validator("subtotal", "discount", "tax", "service_charge", "total")
-    @classmethod
-    def validate_amount(cls, value: int | None) -> int | None:
-        if value is not None and value < 0:
-            raise ValueError("nominal nota tidak boleh negatif")
-        return value
 
-
-RECEIPT_SCHEMA_FIELDS = tuple(ReceiptExtractionSchema.model_fields)
+RECEIPT_SIX_FIELD_ITEM_FIELDS = tuple(ReceiptSixFieldItemSchema.model_fields)
+RECEIPT_SCHEMA_FIELDS = RECEIPT_SIX_FIELD_ITEM_FIELDS
 

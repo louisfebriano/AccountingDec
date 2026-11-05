@@ -199,7 +199,7 @@ RECEIPT_CORD_EVAL_DATA_PATH = os.getenv(
     "data/processed/cord-eval.jsonl",
 )
 RECEIPT_SOFT_PROMPT_CONTRACT_VERSION = int(
-    os.getenv("RECEIPT_SOFT_PROMPT_CONTRACT_VERSION", "1")
+    os.getenv("RECEIPT_SOFT_PROMPT_CONTRACT_VERSION", "2")
 )
 RECEIPT_LLM_ENABLED = os.getenv("RECEIPT_LLM_ENABLED", "true").lower() in {
     "1", "true", "yes", "on",

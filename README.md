@@ -141,7 +141,7 @@ kembali isi `.env` dan koneksi Supabase.
 | `python -m src.train_receipt --smoke-test` | Uji satu langkah training nota tanpa menyimpan adapter. |
 | `python -m src.train_receipt` | Melatih Soft Prompt nota. |
 | `python -m src.prepare_cord_dataset` | Persiapan dataset CORD dari Hugging Face → JSONL nota untuk training/validasi. |
-| `python -m src.evaluate_receipt --fields six` | Evaluasi nota hanya pada enam field transaksi, tanpa WER/CER. |
+| `python -m src.evaluate_receipt` | Evaluasi enam field per item nota, tanpa WER/CER. |
 
 Hentikan server sebelum training jika GPU hanya 6 GB. Training dan server tidak
 bisa berbagi satu salinan base model.
@@ -173,10 +173,13 @@ RECEIPT_VALIDATION_DATA_PATH=data/processed/cord-validation.jsonl
 RECEIPT_EVAL_DATA_PATH=data/processed/cord-eval.jsonl
 ```
 
-Validasi fitur foto nota hanya memakai enam field transaksi
-(`item_name`, `quantity`, `unit`, `total_price`, `date`, `transaction_type`) dengan
-total dihitung dari harga barang per item; tidak perlu WER/CER dan field pajak,
-diskon, atau biaya layanan tidak divalidasi.
+Soft Prompt Nota menghasilkan `{"items": [...]}` dengan enam field per item:
+`item_name`, `quantity`, `unit`, `total_price`, `date`, dan `transaction_type`.
+Total transaksi dihitung dari harga barang; merchant, nomor nota, subtotal, diskon,
+pajak, dan biaya layanan tidak diekstrak model. Split resmi CORD dipakai apa adanya
+(`test` menjadi file eval), hasil OCR di-cache di `data/raw/cord-ocr/`, dan `date`
+hanya diisi jika terbaca dari OCR. Kontrak ini memakai
+`RECEIPT_SOFT_PROMPT_CONTRACT_VERSION=2`, jadi adapter lama harus dilatih ulang.
 
 ## Dokumentasi
 

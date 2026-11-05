@@ -15,7 +15,7 @@ from .inference import (
     generate_with_adapter,
 )
 from .prompt_utils import RECEIPT_PROMPT_FORMAT, build_receipt_prompt
-from .receipt_schema import RECEIPT_SCHEMA_FIELDS, ReceiptExtractionSchema
+from .receipt_schema import RECEIPT_SCHEMA_FIELDS, ReceiptSixFieldSchema
 
 
 class ReceiptInferenceError(RuntimeError):
@@ -79,7 +79,8 @@ def validate_receipt_adapter_contract(adapter_path: str | Path) -> dict[str, Any
 
 def parse_receipt_model_output(raw_output: str) -> dict[str, Any]:
     try:
-        payload = json.loads(raw_output.strip())
+        # Model kadang menambah sisa teks setelah objek; hanya objek pertama yang dinilai.
+        payload, _end = json.JSONDecoder().raw_decode(raw_output.strip())
     except (AttributeError, json.JSONDecodeError) as exc:
         raise ReceiptOutputValidationError(
             "Soft Prompt Nota tidak menghasilkan JSON valid.",
@@ -91,7 +92,7 @@ def parse_receipt_model_output(raw_output: str) -> dict[str, Any]:
             raw_output,
         )
     try:
-        validated = ReceiptExtractionSchema.model_validate(payload, strict=True)
+        validated = ReceiptSixFieldSchema.model_validate(payload, strict=True)
     except ValidationError as exc:
         raise ReceiptOutputValidationError(
             "Schema output Soft Prompt Nota tidak valid.",

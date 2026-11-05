@@ -26,12 +26,14 @@ EXPLICIT_EVALUATION_INSTRUCTION = (
 
 RECEIPT_INSTRUCTION = (
     "Input berasal dari OCR nota dan mungkin mengandung kesalahan karakter. "
-    "Perhatikan line break serta urutan baris. Ekstrak merchant, nomor nota, "
-    "tanggal, items, quantity, unit, harga, subtotal, diskon, pajak, biaya "
-    "layanan, dan total. Jawab hanya dengan satu objek JSON valid. Gunakan null "
-    "jika informasi tidak tersedia dan jangan menambahkan barang yang tidak ada "
-    "pada OCR. Nominal harus berupa integer rupiah tanpa simbol mata uang. "
-    "Satu nota adalah satu transaksi expense dan items bukan transaksi terpisah."
+    "Perhatikan line break serta urutan baris. Ekstrak setiap barang menjadi "
+    "objek JSON dengan field items, dan setiap item berisi tepat item_name, "
+    "quantity, unit, total_price, date, dan transaction_type. total_price adalah "
+    "harga barang pada baris tersebut sebagai integer rupiah tanpa simbol mata "
+    "uang. Abaikan merchant, nomor nota, subtotal, diskon, pajak, biaya layanan, "
+    "dan total nota. Gunakan null jika informasi tidak tersedia dan jangan "
+    "menambahkan barang yang tidak ada pada OCR. transaction_type selalu expense. "
+    "Jawab hanya dengan satu objek JSON valid."
 )
 
 RECEIPT_PROMPT_FORMAT = (

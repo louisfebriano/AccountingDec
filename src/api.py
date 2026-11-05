@@ -301,19 +301,42 @@ async def audit_backend_request(request: Request, call_next):
 def _receipt_response_data(
     semantic_data: dict,
     validation: dict,
+    ocr_date: str | None = None,
 ) -> dict:
+    # Enam field model dipetakan ke kolom rincian nota yang sudah ada; total dihitung
+    # hanya dari harga barang, dan tanggal cadangan tetap berasal dari teks OCR.
+    model_items = semantic_data.get("items") or []
+    prices = [
+        item["total_price"]
+        for item in model_items
+        if item.get("total_price") is not None
+    ]
+    total = sum(prices) if prices else None
+    receipt_date = next(
+        (item["date"] for item in model_items if item.get("date") is not None),
+        ocr_date,
+    )
     receipt = {
-        "merchant_name": semantic_data.get("merchant_name"),
-        "total": semantic_data.get("total"),
-        "items": semantic_data.get("items") or [],
+        "merchant_name": None,
+        "total": total,
+        "items": [
+            {
+                "item_name": item.get("item_name"),
+                "quantity": item.get("quantity"),
+                "unit": item.get("unit"),
+                "unit_price": None,
+                "line_total": item.get("total_price"),
+            }
+            for item in model_items
+        ],
         "warnings": validation["warnings"],
     }
     return {
         "item_name": None,
         "quantity": None,
         "unit": None,
-        "total_price": semantic_data.get("total"),
-        "date": semantic_data.get("date"),
+        "total_price": total,
+        "date": receipt_date,
         "transaction_type": "expense",
         "receipt": receipt,
     }
@@ -1040,7 +1063,7 @@ def _build_receipt_extraction(
         semantic_result.get("raw_output"),
     )
     return (
-        _receipt_response_data(semantic_data, validation),
+        _receipt_response_data(semantic_data, validation, parsed.get("date")),
         "llama_soft_prompt_receipt",
         validation,
     )
