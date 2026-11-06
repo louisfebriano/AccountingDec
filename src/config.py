@@ -49,7 +49,7 @@ AUTH_COOKIE_SECURE = os.getenv("AUTH_COOKIE_SECURE", "false").lower() in {
 }
 AUTH_COOKIE_SAMESITE = os.getenv("AUTH_COOKIE_SAMESITE", "lax").strip().lower()
 AUTH_REFRESH_COOKIE_MAX_AGE_SECONDS = int(
-    os.getenv("AUTH_REFRESH_COOKIE_MAX_AGE_SECONDS", "2592000")
+    os.getenv("AUTH_REFRESH_COOKIE_MAX_AGE_SECONDS", "3600")
 )
 AUDIT_LOG_ENABLED = os.getenv("AUDIT_LOG_ENABLED", "true").lower() in {
     "1", "true", "yes", "on"
