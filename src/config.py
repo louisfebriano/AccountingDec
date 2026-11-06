@@ -149,6 +149,10 @@ RECEIPT_OCR_STRIP_HEADER = os.getenv(
     "RECEIPT_OCR_STRIP_HEADER",
     "false",
 ).lower() in {"1", "true", "yes", "on"}
+RECEIPT_DOCUMENT_GUARD_ENABLED = os.getenv(
+    "RECEIPT_DOCUMENT_GUARD_ENABLED",
+    "true",
+).lower() in {"1", "true", "yes", "on"}
 RECEIPT_POSTPROCESSING_ENABLED = os.getenv(
     "RECEIPT_POSTPROCESSING_ENABLED",
     "true",

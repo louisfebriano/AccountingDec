@@ -462,11 +462,12 @@
         <button class="icon-button" id="close-receipt-confirm-button" type="button" aria-label="Batalkan hasil Scan Nota">×</button>
       </div>
       <p class="receipt-privacy-note">Foto hanya digunakan selama proses OCR dan tidak disimpan oleh CatatKas.</p>
-      <dl class="receipt-metadata-grid receipt-confirm-metadata">
-        <div><dt>Nama toko</dt><dd id="receipt-confirm-merchant">—</dd></div>
-      </dl>
       <form id="receipt-confirm-form">
         <div class="manual-form-grid">
+          <div class="form-field">
+            <label for="receipt-confirm-merchant">Nama toko (opsional)</label>
+            <input id="receipt-confirm-merchant" type="text" maxlength="200" autocomplete="off" placeholder="Contoh: Indomaret">
+          </div>
           <div class="form-field">
             <label for="receipt-confirm-date">Tanggal transaksi</label>
             <input id="receipt-confirm-date" type="date" required>
@@ -654,6 +655,6 @@
 
     <datalist id="category-presets"></datalist>
 
-    <script type="module" src="/app.js?v=29"></script>
+    <script type="module" src="/app.js?v=30"></script>
   </body>
 </html>

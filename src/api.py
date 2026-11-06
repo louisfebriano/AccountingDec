@@ -48,6 +48,7 @@ from .receipt_inference import (
     ReceiptInferenceError,
     extract_receipt_with_llama,
 )
+from .receipt_guard import NOT_A_RECEIPT_ERROR, classify_receipt_document
 from .receipt_postprocess import postprocess_receipt_prediction
 from .receipt_validation import fallback_validation, validate_receipt_semantics
 from .database import (
@@ -1123,6 +1124,13 @@ async def extract_receipt_endpoint(
                 status_code=422,
                 detail="Tidak ditemukan teks nota yang dapat dibaca.",
             )
+        # Sama seperti classifier teks: foto bukan struk dihentikan sebelum Llama.
+        if (
+            config.RECEIPT_DOCUMENT_GUARD_ENABLED
+            and classify_receipt_document(parsed["ocr_text"]) == "unknown"
+        ):
+            logger.info("[receipt:%s] ditolak: foto bukan struk", request_id)
+            raise HTTPException(status_code=422, detail=NOT_A_RECEIPT_ERROR)
         _log_receipt_diagnostics(
             parsed,
             model_ocr_text,

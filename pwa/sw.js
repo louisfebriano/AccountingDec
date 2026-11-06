@@ -1,16 +1,16 @@
-const CACHE_NAME = "catatkas-shell-v31";
+const CACHE_NAME = "catatkas-shell-v32";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/styles.css?v=24",
-  "/app.js?v=29",
+  "/app.js?v=30",
   "/api.js?v=20",
   "/formatters.js?v=17",
   "/filters.js?v=17",
   "/categories.js?v=3",
   "/chart.js?v=19",
   "/theme.js?v=17",
-  "/storage.js?v=21",
+  "/storage.js?v=22",
   "/request-gate.js?v=16",
   "/recorder.js?v=16",
   "/manifest.webmanifest",

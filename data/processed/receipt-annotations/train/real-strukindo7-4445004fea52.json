@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "receipt_id": "real-strukindo7-4445004fea52",
+  "template_id": null,
+  "data_origin": "real",
+  "split": "train",
+  "source_image": "train/strukindo7.jpg",
+  "source_sha256": "4445004fea5227ef780b2896f225aa528ce28b04040bde5f075b06ffc9a23657",
+  "reference_date": "2026-11-06",
+  "ocr": {
+    "engine": "PaddleOCR",
+    "language": "id",
+    "raw_text": "ALFAMART PERMATA GARDENIA\n081294660223\nNPWP\nBon CE35-203-2011VM24KasirHERTIHE\nALFAK.HJ250G 1 9,600 9,600\nINDOMIE KOYA75G 1 2,600 2,600\nTotal Iten 2 12,200\nSHOPEEPAY 12,200\nKémbalian 0\nPPN 1,109)\nTgl.20-11-202012:29:58V.2020.9.3\nMemberROSALYAWIDIANAWATI\n+\nPOIN MEMBER ANDA 15075\nSelamat Poin Member Anda Bertambah 55\nKritik&Saran1500959,SMS:0817111234",
+    "text": "ALFAMART PERMATA GARDENIA\n081294660223\nNPWP\nBon CE35.203-2011VM24KasirHERTIHE\nALFAK.HJ250G 1 9,600 9,600\nINDOMIE KOYA75G 1 2,600 2,600\nTOTAL Iten 2 12,200\nSHOPEEPAY 12,200\nKémbalian 0\nPPN 1,109)\nTgl.20-11-202012:29:58V.2020.9.3\nMemberROSALYAWIDIANAWATI\n+\nPOIN MEMBER ANDA 15075\nSelamat Poin Member Anda Bertambah 55\nKritik&Saran1500959,SMS:0817111234",
+    "model_text": "ALFAMART PERMATA GARDENIA\n081294660223\nBon CE35.203-2011VM24KasirHERTIHE\nALFAK.HJ250G 1 9,600 9,600\nINDOMIE KOYA75G 1 2,600 2,600\nTOTAL Iten 2 12,200\nPPN 1,109)\nTgl.20-11-202012:29:58V.2020.9.3",
+    "diagnostics": {
+      "passes": 2,
+      "selected_pass": 0,
+      "scores": [
+        97.8153,
+        77.0752
+      ]
+    }
+  },
+  "output": {
+    "merchant_name": "ALFAMART PERMATA GARDENIA",
+    "receipt_number": "CE35-203-2011VM24",
+    "date": "2020-11-20",
+    "items": [
+      {
+        "item_name": "ALFA K.HJ 250G",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 9600,
+        "line_total": 9600
+      },
+      {
+        "item_name": "INDOMIE KOYA75G",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 2600,
+        "line_total": 2600
+      }
+    ],
+    "subtotal": 12200,
+    "discount": null,
+    "tax": 1109,
+    "service_charge": null,
+    "total": 12200,
+    "transaction_type": "expense"
+  },
+  "annotation_status": "verified",
+  "annotation_notes": [
+    "Diverifikasi manual berdasarkan gambar asli; tanggal dari baris Tgl. 20-11-2020, bukan V.2020.9.3.",
+    "PPN 1,109 sudah termasuk dalam total 12,200."
+  ]
+}

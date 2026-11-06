@@ -332,7 +332,8 @@ export function createReceiptTransaction(response, confirmation, options = {}) {
     category: confirmation.category || UNCATEGORIZED,
   });
   const receipt = {
-    merchant_name: nullableText(response.data.receipt.merchant_name),
+    // Nama toko berasal dari isian manual pengguna, bukan dari hasil OCR/model.
+    merchant_name: nullableText(confirmation.merchant_name),
     total: fields.total_price,
     items,
   };

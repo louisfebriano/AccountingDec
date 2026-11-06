@@ -71,7 +71,7 @@ import {
   saveHistory,
   setHistoryUser,
   updateTransaction,
-} from "/storage.js?v=21";
+} from "/storage.js?v=22";
 import { applyTheme, loadTheme, nextTheme, saveTheme } from "/theme.js?v=17";
 
 const $ = (selector) => document.querySelector(selector);
@@ -1251,6 +1251,7 @@ function clearReceiptPreview() {
 
 function clearReceiptConfirmation() {
   pendingReceipt = null;
+  elements.receiptConfirmMerchant.value = "";
   elements.receiptOcrText.textContent = "";
   elements.receiptConfirmItems.replaceChildren();
   elements.receiptConfirmCalculatedTotal.textContent = formatRupiah(0);
@@ -1457,7 +1458,8 @@ function renderReceiptConfirmation(response) {
   const receipt = response.data.receipt;
   const items = Array.isArray(receipt.items) ? receipt.items : [];
 
-  elements.receiptConfirmMerchant.textContent = receipt.merchant_name || EMPTY_VALUE;
+  // Nama toko diisi manual oleh pengguna; default selalu kosong.
+  elements.receiptConfirmMerchant.value = "";
   elements.receiptConfirmDate.value = getLocalReferenceDate();
   elements.receiptConfirmError.textContent = "";
   elements.receiptOcrText.textContent = response.ocr_text || "";
@@ -1559,15 +1561,17 @@ elements.receiptConfirmForm.addEventListener("submit", async (event) => {
     const previousHistory = [...history];
     const items = collectReceiptEditorItems();
     const itemsTotal = items.reduce((sum, item) => sum + (item.line_total || 0), 0);
+    const merchantName = elements.receiptConfirmMerchant.value.trim() || null;
     const category = await askCategory({
       summary: transactionSummaryText({
         transaction_type: "expense",
         total_price: itemsTotal,
-        merchant_name: pendingReceipt.data.receipt?.merchant_name,
+        merchant_name: merchantName,
       }),
     });
     const local = createReceiptTransaction(pendingReceipt, {
       date: elements.receiptConfirmDate.value,
+      merchant_name: merchantName,
       items,
       category,
     });

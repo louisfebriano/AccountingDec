@@ -181,6 +181,18 @@ pajak, dan biaya layanan tidak diekstrak model. Split resmi CORD dipakai apa ada
 hanya diisi jika terbaca dari OCR. Kontrak ini memakai
 `RECEIPT_SOFT_PROMPT_CONTRACT_VERSION=2`, jadi adapter lama harus dilatih ulang.
 
+Alur foto nota di API:
+
+- **Penjaga bukan struk** (`src/receipt_guard.py`, `RECEIPT_DOCUMENT_GUARD_ENABLED=true`):
+  seperti classifier teks, teks OCR diperiksa dengan aturan (beberapa nominal + kata
+  kunci struk atau baris barang). Foto yang bukan struk ditolak dengan HTTP 422
+  sebelum Llama dipanggil.
+- **Post-processing** (`src/receipt_postprocess.py`, `RECEIPT_POSTPROCESSING_ENABLED=true`):
+  membuang baris total/pajak/header, memperbaiki salah baca 0/O, mengambil qty dan
+  harga dari baris OCR yang konsisten, dan mengisi tanggal dari parser.
+- **Nama toko** tidak diekstrak; pengguna dapat mengisinya manual (opsional, default
+  kosong) di dialog konfirmasi nota.
+
 ## Dokumentasi
 
 | Dokumen | Isi |
