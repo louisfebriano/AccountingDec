@@ -59,7 +59,8 @@ _STRICT_RUPIAH_PATTERN = re.compile(
     r"(?:\d{1,3}(?:[.,\s]\d{3})+|\d{3,})$"
 )
 _RETAIL_ITEM_AMOUNTS_PATTERN = re.compile(
-    r"(?<![\d.,])(?P<quantity>\d{1,3}(?:[.,]\d+)?)\s+"
+    # Quantity harus berdiri sendiri: "CHOCO145" adalah kode ukuran, bukan qty 145.
+    r"(?<![\w.,])(?P<quantity>\d{1,3}(?:[.,]\d+)?)\s+"
     r"(?P<unit_price>\d{1,3}(?:[.,]\d{3})+|\d{3,})\s+"
     r"(?P<line_total>\d{1,3}(?:[.,]\d{3})+|\d{3,})(?![\d.,])"
 )
@@ -776,8 +777,43 @@ def _retail_item_from_match(
     }
 
 
+_RETAIL_MERGED_AMOUNTS_PATTERN = re.compile(
+    r"\s(?P<merged>\d{4,})\s+(?P<line_total>\d{1,3}(?:[.,]\d{3})+|\d{3,})\s*$"
+)
+
+
+def _parse_merged_retail_item_line(line: ReceiptLine) -> list[dict[str, Any]]:
+    """Baris seperti "ROTI 117300 17.300": OCR menggabungkan qty 1 dan harga 17300."""
+    match = _RETAIL_MERGED_AMOUNTS_PATTERN.search(line.text)
+    if not match:
+        return []
+    line_total = parse_rupiah(match.group("line_total"))
+    merged = match.group("merged")
+    if not line_total or not merged.endswith(str(line_total)):
+        return []
+    prefix = merged[: -len(str(line_total))]
+    if not prefix.isdigit() or not 0 < int(prefix) <= 99:
+        return []
+    quantity = int(prefix)
+    if line_total % quantity:
+        return []
+    name = line.text[: match.start()].strip(" -:|.")
+    if not name or not _is_item_name(name):
+        return []
+    return [{
+        "item_name": name[:200],
+        "quantity": quantity,
+        "unit": None,
+        "unit_price": line_total // quantity,
+        "line_total": line_total,
+        "confidence": round(line.confidence, 4),
+    }]
+
+
 def _parse_retail_item_line(line: ReceiptLine) -> list[dict[str, Any]]:
     matches = list(_RETAIL_ITEM_AMOUNTS_PATTERN.finditer(line.text))
+    if not matches:
+        return _parse_merged_retail_item_line(line)
     items: list[dict[str, Any]] = []
     previous_end = 0
     for match in matches:

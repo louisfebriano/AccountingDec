@@ -148,20 +148,47 @@ def postprocess_receipt_prediction(
         for line in lines[: max(first_item - 1, 0)]
         if structured or _HEADER_HINT_PATTERN.search(line)
     ]
+    # Baris barang berpola "qty harga total" yang konsisten (hanya pada nota terstruktur).
+    item_lines = {
+        index: parts
+        for index, parts in (
+            (index, split_item_line(line)) for index, line in enumerate(lines)
+        )
+        if structured
+        and index >= first_item
+        and parts["quantity"] is not None
+        and parts["line_total"]
+        and re.search(r"[A-Za-z]{2,}", parts["name"])
+        and not _SUMMARY_NAME_PATTERN.search(parts["name"])
+    }
+    used_lines: set[int] = set()
     items: list[dict[str, Any]] = []
     sources: list[tuple[int | None, bool]] = []  # (indeks baris OCR, baris punya harga sendiri)
     for original in prediction.get("items") or []:
         item = dict(original)
         name = str(item.get("item_name") or "")
-        if _SUMMARY_NAME_PATTERN.search(name) or _is_header_text(name, header_lines):
+        if _SUMMARY_NAME_PATTERN.search(name):
             continue
         index, score = _best_line(name, lines)
+        is_header = _is_header_text(name, header_lines) or (
+            index >= 0
+            and score >= _MIN_LINE_SIMILARITY
+            and lines[index] in header_lines
+            and index < first_item
+        )
+        if is_header:
+            # Model memasangkan teks header dengan harga barang; cari baris barang
+            # yang harganya cocok. Jika tidak ada, item dibuang.
+            index = _line_for_price(item.get("total_price"), item_lines, used_lines)
+            if index is None:
+                continue
+            name = item_lines[index]["name"]
+            score = 1.0
         source: tuple[int | None, bool] = (None, True)
         if index >= 0 and score >= _MIN_LINE_SIMILARITY:
+            used_lines.add(index)
             source = (index, _line_has_own_price(lines, index))
             line = lines[index]
-            if line in header_lines and index < first_item:
-                continue  # teks header toko (alamat/tanggal/kasir) terbaca sebagai barang
             parts = split_item_line(line)
             name = restore_truncated_size(name, parts["name"])
             if parts["quantity"]:
@@ -178,6 +205,22 @@ def postprocess_receipt_prediction(
         items.append(item)
         sources.append(source)
     return {"items": _drop_copied_prices(items, sources)}
+
+
+def _line_for_price(
+    price: Any,
+    item_lines: Mapping[int, Mapping[str, Any]],
+    used_lines: set[int],
+) -> int | None:
+    """Baris barang belum terpakai yang totalnya sama/hampir sama (selisih ≤5%) dengan harga."""
+    if not isinstance(price, int) or price <= 0:
+        return None
+    candidates = [
+        (abs(parts["line_total"] - price), index)
+        for index, parts in item_lines.items()
+        if index not in used_lines and abs(parts["line_total"] - price) <= price * 0.05
+    ]
+    return min(candidates)[1] if candidates else None
 
 
 def _line_has_own_price(lines: Sequence[str], index: int) -> bool:
