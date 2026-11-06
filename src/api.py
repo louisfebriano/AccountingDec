@@ -48,6 +48,7 @@ from .receipt_inference import (
     ReceiptInferenceError,
     extract_receipt_with_llama,
 )
+from .receipt_postprocess import postprocess_receipt_prediction
 from .receipt_validation import fallback_validation, validate_receipt_semantics
 from .database import (
     DatabaseNotConfiguredError,
@@ -1052,6 +1053,12 @@ def _build_receipt_extraction(
         )
 
     semantic_data = semantic_result["data"]
+    if config.RECEIPT_POSTPROCESSING_ENABLED:
+        semantic_data = postprocess_receipt_prediction(
+            semantic_data,
+            model_ocr_text,
+            parsed.get("date"),
+        )
     validation = validate_receipt_semantics(
         semantic_data,
         parsed,

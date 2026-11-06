@@ -17,6 +17,8 @@ from .receipt_inference import (
     extract_receipt_with_llama,
     parse_receipt_model_output,
 )
+from .receipt_parser import parse_receipt
+from .receipt_postprocess import postprocess_receipt_prediction
 from .receipt_schema import RECEIPT_SIX_FIELD_ITEM_FIELDS, ReceiptSixFieldSchema
 from .train_receipt import load_receipt_jsonl, model_ocr_text
 
@@ -65,6 +67,35 @@ def _sum_prices(items: Sequence[Mapping[str, Any]]) -> int:
     return sum(item.get("total_price") or 0 for item in items)
 
 
+def _percentage(numerator: int, denominator: int) -> float:
+    return numerator / denominator * 100 if denominator else 0.0
+
+
+def _text_style_field_counts(
+    target_item: Mapping[str, Any] | None,
+    predicted_item: Mapping[str, Any] | None,
+) -> tuple[int, int, int, dict[str, bool]]:
+    """Hitung TP/FP/FN per field dengan aturan yang sama seperti evaluate.py."""
+    tp = fp = fn = 0
+    matches = {}
+    for field in RECEIPT_SIX_FIELDS:
+        target_value = None if target_item is None else target_item.get(field)
+        predicted_value = None if predicted_item is None else predicted_item.get(field)
+        if field == "item_name" and target_item is not None and predicted_item is not None:
+            matched = True  # pasangan dibentuk dari nama yang cocok setelah normalisasi
+        else:
+            matched = target_item is not None and predicted_item is not None and (
+                target_value == predicted_value
+            )
+        matches[field] = matched
+        if matched:
+            tp += target_value is not None
+            continue
+        fp += predicted_value is not None
+        fn += target_value is not None
+    return tp, fp, fn, matches
+
+
 def evaluate_receipt_predictions(
     targets: Sequence[Mapping[str, Any]],
     predictions: Sequence[Mapping[str, Any]],
@@ -75,6 +106,19 @@ def evaluate_receipt_predictions(
     valid_json = exact_matches = total_matches = item_count_matches = 0
     field_correct = {field: 0 for field in MATCHED_ITEM_FIELDS}
     matched_items = item_fp = item_fn = 0
+    # Metrik versi adapter teks: satu item nota diperlakukan seperti satu transaksi.
+    text_tp = text_fp = text_fn = target_item_total = 0
+    text_field_correct = {field: 0 for field in RECEIPT_SIX_FIELDS}
+
+    def add_text_counts(target_item, predicted_item):
+        nonlocal text_tp, text_fp, text_fn
+        tp, fp, fn, matches = _text_style_field_counts(target_item, predicted_item)
+        text_tp += tp
+        text_fp += fp
+        text_fn += fn
+        if target_item is not None:
+            for field, matched in matches.items():
+                text_field_correct[field] += matched
 
     for target_row, prediction_row in zip(targets, predictions):
         target = ReceiptSixFieldSchema.model_validate(
@@ -82,8 +126,11 @@ def evaluate_receipt_predictions(
             strict=True,
         ).model_dump()
         prediction = _validated_prediction(prediction_row)
+        target_item_total += len(target["items"])
         if prediction is None:
             item_fn += len(target["items"])
+            for target_item in target["items"]:
+                add_text_counts(target_item, None)
             continue
         valid_json += 1
         exact_matches += prediction == target
@@ -99,8 +146,21 @@ def evaluate_receipt_predictions(
         for target_item, predicted_item in pairs:
             for field in MATCHED_ITEM_FIELDS:
                 field_correct[field] += target_item[field] == predicted_item[field]
+            add_text_counts(target_item, predicted_item)
+        paired_targets = {id(target_item) for target_item, _ in pairs}
+        paired_predictions = {id(predicted_item) for _, predicted_item in pairs}
+        for target_item in target["items"]:
+            if id(target_item) not in paired_targets:
+                add_text_counts(target_item, None)
+        for predicted_item in prediction["items"]:
+            if id(predicted_item) not in paired_predictions:
+                add_text_counts(None, predicted_item)
 
     total = len(targets)
+    text_precision = _percentage(text_tp, text_tp + text_fp)
+    text_recall = _percentage(text_tp, text_tp + text_fn)
+    text_correct = sum(text_field_correct.values())
+    text_total_fields = target_item_total * len(RECEIPT_SIX_FIELDS)
     precision = _safe_ratio(matched_items, matched_items + item_fp)
     recall = _safe_ratio(matched_items, matched_items + item_fn)
     return {
@@ -118,6 +178,33 @@ def evaluate_receipt_predictions(
         "sum_of_item_prices_accuracy": _safe_ratio(total_matches, total),
         "exact_receipt_match": _safe_ratio(exact_matches, total),
         "receipt_fields": list(RECEIPT_SIX_FIELDS),
+        # Format dan skala (persen) sama dengan laporan evaluate.py adapter teks.
+        "text_adapter_metrics": {
+            "json_validity_rate": _percentage(valid_json, total),
+            "precision": text_precision,
+            "recall": text_recall,
+            "f1_score": (
+                2 * text_precision * text_recall / (text_precision + text_recall)
+                if text_precision + text_recall
+                else 0.0
+            ),
+            "overall_field_accuracy": _percentage(text_correct, text_total_fields),
+            "field_accuracy": {
+                field: _percentage(text_field_correct[field], target_item_total)
+                for field in RECEIPT_SIX_FIELDS
+            },
+            "counts": {
+                "total_examples": total,
+                "target_items": target_item_total,
+                "valid_json": valid_json,
+                "invalid_json": total - valid_json,
+                "tp": text_tp,
+                "fp": text_fp,
+                "fn": text_fn,
+                "correct_fields": text_correct,
+                "total_fields": text_total_fields,
+            },
+        },
     }
 
 
@@ -155,11 +242,63 @@ def collect_model_predictions(rows: Sequence[Mapping[str, Any]]) -> list[dict[st
     return predictions
 
 
+def postprocess_predictions(
+    rows: Sequence[Mapping[str, Any]],
+    predictions: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Terapkan post-processing sistem yang sama dengan API; output invalid tetap invalid."""
+    processed = []
+    for row, prediction_row in zip(rows, predictions):
+        prediction = _validated_prediction(prediction_row)
+        if prediction is None:
+            processed.append(dict(prediction_row))
+            continue
+        ocr_text = str(row["input"])
+        ocr_date = parse_receipt(
+            [{"text": line, "confidence": 1.0} for line in ocr_text.splitlines() if line.strip()]
+        ).get("date")
+        processed.append(
+            {"output": postprocess_receipt_prediction(prediction, model_ocr_text(ocr_text), ocr_date)}
+        )
+    return processed
+
+
+SUMMARY_ROWS = (
+    ("JSON valid", lambda r: r["json_validity_rate"]),
+    ("F1 (versi teks)", lambda r: r["text_adapter_metrics"]["f1_score"] / 100),
+    ("Jumlah barang tepat", lambda r: r["item_count_accuracy"]),
+    ("Total harga nota tepat", lambda r: r["sum_of_item_prices_accuracy"]),
+    (
+        "Harga benar pada barang yang cocok",
+        lambda r: r["matched_item_field_accuracy"]["total_price"],
+    ),
+)
+
+
+def format_summary(report: Mapping[str, Any], title: str = "Evaluasi nota") -> str:
+    """Tabel ringkas: kolom tanpa post-processing dan (bila ada) dengan post-processing."""
+    columns = [("Tanpa PP", report)]
+    if report.get("with_postprocessing"):
+        columns.append(("Dengan PP", report["with_postprocessing"]))
+    label_width = max(len(title), *(len(label) for label, _ in SUMMARY_ROWS))
+    header = f"{title:<{label_width}} | " + " | ".join(f"{name:>9}" for name, _ in columns)
+    lines = [header, "-" * len(header)]
+    for label, getter in SUMMARY_ROWS:
+        values = " | ".join(f"{getter(data) * 100:>8.1f}%" for _, data in columns)
+        lines.append(f"{label:<{label_width}} | {values}")
+    return "\n".join(lines)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluasi Soft Prompt Nota CatatKas")
     parser.add_argument("--data", default=config.RECEIPT_EVAL_DATA_PATH)
     parser.add_argument("--predictions", default=None)
     parser.add_argument("--output", default="receipt-evaluation-report.json")
+    parser.add_argument(
+        "--no-postprocess",
+        action="store_true",
+        help="Laporkan hanya skor mentah tanpa post-processing sistem.",
+    )
     args = parser.parse_args()
 
     targets = load_receipt_jsonl(args.data)
@@ -169,11 +308,23 @@ def main() -> None:
         else collect_model_predictions(targets)
     )
     report = evaluate_receipt_predictions(targets, predictions)
+    if not args.no_postprocess:
+        report["with_postprocessing"] = evaluate_receipt_predictions(
+            targets,
+            postprocess_predictions(targets, predictions),
+        )
     Path(args.output).write_text(
         json.dumps(report, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if not args.predictions:
+        predictions_path = Path(args.output).with_suffix(".predictions.jsonl")
+        predictions_path.write_text(
+            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in predictions),
+            encoding="utf-8",
+        )
+    print(format_summary(report, title=f"{Path(args.data).name} ({len(targets)} nota)"))
+    print(f"Laporan lengkap: {args.output}")
 
 
 if __name__ == "__main__":
