@@ -192,7 +192,7 @@ def generate_with_base_model(
             clean_up_tokenization_spaces=False,
         ).strip()
 
-
+#main function
 def extract_transaction(user_input: str, adapter_path: str = None, reference_date=None) -> dict:
     is_valid, reason = validate_transaction_context(user_input)
     if not is_valid:
