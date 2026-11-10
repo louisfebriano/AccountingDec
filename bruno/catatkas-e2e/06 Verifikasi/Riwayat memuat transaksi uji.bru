@@ -1,0 +1,20 @@
+meta {
+  name: Riwayat memuat transaksi uji
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/transactions?limit=50
+  body: none
+  auth: none
+}
+
+tests {
+  test("Semua transaksi yang dibuat koleksi ini ada di riwayat akun", function () {
+    expect(res.getStatus()).to.equal(200);
+    const listed = res.getBody().data.map((item) => item.id);
+    const created = JSON.parse(bru.getVar("createdIds") || "[]");
+    created.forEach((id) => expect(listed).to.include(id));
+  });
+}

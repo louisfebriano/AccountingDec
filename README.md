@@ -12,9 +12,21 @@ Supabase, dan Llama 3.2 3B-Instruct.
 ## Fitur utama
 
 - **Catat lewat teks** — tulis transaksi seperti biasa, misalnya
-  `kemarin beli gas 3kg 2 tabung total 180rb`.
+  `kemarin beli gas 3kg 2 tabung total 180rb`. Transfer uang juga dikenali:
+  `tadi transfer 200rb ke mas joko` menjadi pengeluaran dan
+  `terima transfer 150rb dari pelanggan` menjadi pemasukan. Transfer murni
+  diproses tanpa Llama; nama barang, quantity, dan unit selalu `null`.
+  Niat atau rencana (`saya mau ristok 2 dus kotak makan`, `besok beli gas`,
+  `pelanggan belum bayar`) ditolak karena transaksinya belum terjadi, kecuali
+  ada penanda selesai seperti "sudah"/"lunas". Lebih dari satu transaksi dalam
+  satu input (`jual nasi 200rb terus beli telur 50rb`) juga ditolak; satu
+  transaksi dengan beberapa barang (`beli gula 1kg dan telur 1kg 30rb`) tetap
+  diterima.
 - **Catat lewat suara** — rekam ucapan, lalu transkrip dan angkanya dirapikan
   otomatis.
+  Untuk pengujian tanpa rekaman, `POST /extract/voice-transcript`
+  (`{"transcript": "...", "reference_date": "YYYY-MM-DD"}`) menjalankan pipeline
+  suara yang sama mulai dari transkrip. Koleksi Bruno ada di `bruno/catatkas-e2e`.
 - **Scan nota** — foto nota cetak, lalu rincian barang dibaca dengan OCR dan
   ditampilkan untuk dikonfirmasi.
 - **Tambah manual** — isi transaksi tanpa memanggil model AI.
@@ -22,6 +34,16 @@ Supabase, dan Llama 3.2 3B-Instruct.
   penjualan, dan lain-lain.
 - **Riwayat dan laporan** — cari, edit, hapus, filter periode/kategori, serta
   lihat ringkasan dan grafik tujuh hari.
+- **Unduh laporan PDF** — tombol *Unduh laporan PDF* pada kartu filter membuat
+  laporan sesuai periode (minggu/bulan/tahun/tanggal khusus/semua) dan kategori
+  yang dipilih. PDF dibuat server langsung dari database
+  (`GET /transactions/report.pdf?start=YYYY-MM-DD&end=YYYY-MM-DD&category=…`),
+  sehingga tidak terbatas pada 50 transaksi cache browser (maksimal 5.000
+  transaksi per laporan). Isinya: ringkasan pemasukan/pengeluaran/saldo,
+  ringkasan per kategori, dan rincian transaksi. Tidak butuh library tambahan.
+- **Panduan input** — setiap fitur (teks, suara, foto nota, filter, form
+  manual, konfirmasi) menampilkan panduan singkat dan contoh pengisian di
+  bawah kolomnya.
 - **PWA** — bisa dipasang di layar utama HP dan tetap bisa membuka riwayat
   terakhir saat offline.
 - **Multi-akun** — setiap pengguna hanya dapat melihat datanya sendiri.
@@ -87,7 +109,11 @@ HTTPS.
 
 1. Buat proyek baru di [Supabase](https://supabase.com/).
 2. Buka **SQL Editor**, lalu jalankan isi
-   [`sql/supabase_schema.sql`](sql/supabase_schema.sql).
+   [`sql/supabase_schema.sql`](sql/supabase_schema.sql), kemudian
+   [`sql/set_timezone_wib.sql`](sql/set_timezone_wib.sql) agar database
+   memakai jam WIB (Asia/Jakarta). Server juga selalu mengirim `created_at`,
+   `updated_at`, dan waktu audit dengan offset `+07:00`, serta memakai tanggal
+   Jakarta saat tanggal acuan tidak dikirim (server Render berjalan dalam UTC).
 3. Aktifkan login email di **Authentication → Sign In / Providers → Email**.
 4. Ambil connection string dan API key dari menu **Connect** di dashboard
    Supabase, lalu masukkan ke `.env`.

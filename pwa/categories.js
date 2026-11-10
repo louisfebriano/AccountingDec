@@ -77,3 +77,34 @@ export function categoryFromChoice(selected, custom) {
   if (customValue) return customValue;
   return normalizeCategory(selected);
 }
+
+export const MAX_CUSTOM_CATEGORIES = 30;
+
+function categoryKey(value) {
+  return String(value ?? "").trim().toLocaleLowerCase("id-ID");
+}
+
+export function customCategoriesFrom(values = []) {
+  const seen = new Set(CATEGORY_PRESETS.map(categoryKey));
+  const result = [];
+  values.forEach((value) => {
+    const category = normalizeCategory(value);
+    const key = categoryKey(category);
+    if (!category || seen.has(key)) return;
+    seen.add(key);
+    result.push(category);
+  });
+  return result.slice(0, MAX_CUSTOM_CATEGORIES);
+}
+
+export function mergeCategoryOptions(customCategories = []) {
+  const custom = customCategoriesFrom(customCategories)
+    .sort((left, right) => left.localeCompare(right, "id"));
+  return [...CATEGORY_PRESETS, ...custom];
+}
+
+export function findCategoryOption(value, options = CATEGORY_PRESETS) {
+  const key = categoryKey(value);
+  if (!key) return null;
+  return options.find((option) => categoryKey(option) === key) ?? null;
+}

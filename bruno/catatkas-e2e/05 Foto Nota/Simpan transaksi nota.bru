@@ -1,0 +1,66 @@
+meta {
+  name: Simpan transaksi nota
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/transactions
+  body: json
+  auth: none
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  // Meniru konfirmasi PWA: barang tanpa harga dibuang, total = jumlah harga barang.
+  const draft = JSON.parse(bru.getVar("receiptDraft") || "null");
+  if (!draft || !draft.success) {
+    throw new Error("Draf nota belum ada atau gagal; jalankan 'Scan foto nota' lebih dulu.");
+  }
+  const items = (draft.data.receipt.items || [])
+    .filter((item) => item.item_name && Number(item.line_total) > 0)
+    .map((item) => ({
+      item_name: item.item_name,
+      quantity: item.quantity ?? null,
+      unit: item.unit ?? null,
+      unit_price: item.unit_price ?? null,
+      line_total: Math.round(Number(item.line_total))
+    }));
+  if (items.length === 0) throw new Error("Nota tidak memiliki barang berharga untuk disimpan.");
+  const total = items.reduce((sum, item) => sum + item.line_total, 0);
+  const single = items.length === 1 ? items[0] : null;
+  req.setBody({
+    source: "receipt",
+    transaction_type: "expense",
+    item_name: single ? single.item_name : null,
+    quantity: single ? single.quantity : null,
+    unit: single ? single.unit : null,
+    total_price: total,
+    date: draft.data.date || bru.getVar("referenceDate"),
+    category: "Bahan baku",
+    reference_date: bru.getVar("referenceDate"),
+    extraction_method: draft.extraction_method || null,
+    receipt: {
+      merchant_name: "Toko Uji Bruno",
+      total: total,
+      items: items
+    }
+  });
+}
+
+script:post-response {
+  const ids = JSON.parse(bru.getVar("createdIds") || "[]");
+  if (res.getBody()?.data?.id) ids.push(res.getBody().data.id);
+  bru.setVar("createdIds", JSON.stringify(ids));
+}
+
+tests {
+  test("Transaksi nota tersimpan beserta rincian barang", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().data.source).to.equal("receipt");
+    expect(res.getBody().data.receipt.items).to.be.an("array").that.is.not.empty;
+  });
+}

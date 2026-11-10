@@ -1,4 +1,4 @@
-import { categoryLabel } from "./categories.js?v=3";
+import { categoryLabel } from "./categories.js?v=4";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 

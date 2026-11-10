@@ -1,0 +1,25 @@
+meta {
+  name: Input
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/extract
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "text": "{{text}}",
+    "reference_date": "{{referenceDate}}"
+  }
+}
+
+tests {
+  test("Ditolak sebagai di luar konteks transaksi", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody().detail).to.contain("tidak mengandung kata kerja transaksi");
+  });
+}

@@ -1,0 +1,44 @@
+meta {
+  name: Login
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{email}}",
+    "password": "{{password}}"
+  }
+}
+
+script:post-response {
+  // Simpan cookie session dari header Set-Cookie untuk request berikutnya.
+  let cookies = res.getHeader("set-cookie") || [];
+  if (!Array.isArray(cookies)) cookies = [cookies];
+  const read = (name) => {
+    for (const cookie of cookies) {
+      const match = String(cookie).match(new RegExp(`(?:^|\s)${name}=([^;]+)`));
+      if (match) return match[1];
+    }
+    return null;
+  };
+  bru.setVar("accessToken", read("catatkas_access_token"));
+  bru.setVar("refreshToken", read("catatkas_refresh_token"));
+  bru.setVar("createdIds", JSON.stringify([]));
+}
+
+tests {
+  test("Login berhasil", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().data.authenticated).to.equal(true);
+  });
+  test("Cookie session diterima", function () {
+    expect(bru.getVar("accessToken")).to.be.a("string").and.not.empty;
+  });
+}

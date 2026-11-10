@@ -1,0 +1,54 @@
+meta {
+  name: Ekstrak suara (transkrip kalimat)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/extract/voice-transcript
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "transcript": "{{voiceTranscript}}",
+    "reference_date": "{{referenceDate}}"
+  }
+}
+
+vars:pre-request {
+  voiceTranscript: “tadi jual nasi dua ratus ribu terus beli telur lima puluh ribu”
+}
+
+script:post-response {
+  // Draf ini dipakai oleh request "Simpan transaksi suara".
+  if (res.getStatus() === 200 && res.getBody().success) {
+    bru.setVar("voiceDraft", JSON.stringify(res.getBody()));
+  }
+}
+
+tests {
+  const body = res.getBody();
+  test("Transkrip diproses lewat pipeline suara", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(body.source).to.equal("voice");
+    expect(body.transcript).to.equal(bru.getRequestVar("voiceTranscript"));
+    expect(body.normalized_text).to.be.a("string").and.not.empty;
+  });
+  test("Hasil berupa satu transaksi lengkap", function () {
+    expect(body.success).to.equal(true);
+    expect(body.data.transaction_type).to.be.oneOf(["income", "expense"]);
+    expect(Number(body.data.total_price)).to.be.above(0);
+    expect(body.data.date).to.match(/^\d{4}-\d{2}-\d{2}$/);
+  });
+}
+
+docs {
+  Ubah kalimat di tab **Vars** (`voiceTranscript`). Kalimat diperlakukan seperti
+  hasil Whisper, lalu melewati pipeline suara yang sama dengan file audio:
+  koreksi typo Llama → normalisasi bilangan → ekstraksi.
+  
+  Tulis seperti orang berbicara, misalnya angka dalam kata:
+  "tadi jual bakso dua puluh porsi tiga ratus ribu".
+}

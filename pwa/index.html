@@ -12,7 +12,7 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <link rel="icon" href="/icons/icon-192.png" type="image/png">
-    <link rel="stylesheet" href="/styles.css?v=24">
+    <link rel="stylesheet" href="/styles.css?v=26">
   </head>
   <body data-auth-state="loading">
     <section class="auth-screen" id="auth-screen" aria-labelledby="auth-title">
@@ -41,11 +41,13 @@
             <form class="auth-form" id="login-form">
               <div>
                 <label for="login-email">Email</label>
-                <input id="login-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                <input id="login-email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="login-email-hint">
+                <p class="field-hint" id="login-email-hint">Gunakan email yang dipakai saat membuat akun.</p>
               </div>
               <div>
                 <label for="login-password">Password</label>
-                <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128">
+                <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" aria-describedby="login-password-hint">
+                <p class="field-hint" id="login-password-hint">Belum punya akun? Pilih tab Register di atas.</p>
               </div>
               <button class="button button-primary submit-button" id="login-submit" type="submit">
                 <span class="button-label">Login</span>
@@ -58,15 +60,18 @@
             <form class="auth-form" id="register-form">
               <div>
                 <label for="register-email">Email</label>
-                <input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                <input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="register-email-hint">
+                <p class="field-hint" id="register-email-hint">Contoh: tokosaya@gmail.com. Email ini dipakai untuk login.</p>
               </div>
               <div>
                 <label for="register-password">Password <span>minimal 8 karakter</span></label>
-                <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+                <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required aria-describedby="register-password-hint">
+                <p class="field-hint" id="register-password-hint">Minimal 8 karakter; gabungkan huruf dan angka agar lebih aman.</p>
               </div>
               <div>
                 <label for="register-password-confirmation">Ulangi password</label>
-                <input id="register-password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+                <input id="register-password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128" required aria-describedby="register-password-confirmation-hint">
+                <p class="field-hint" id="register-password-confirmation-hint">Ketik ulang password yang sama persis.</p>
               </div>
               <button class="button button-primary submit-button" id="register-submit" type="submit">
                 <span class="button-label">Buat akun</span>
@@ -185,11 +190,23 @@
             </div>
 
             <div class="tab-panel" id="text-panel" role="tabpanel" aria-labelledby="text-tab">
+              <aside class="feature-guide" id="text-guide" aria-label="Cara mencatat lewat teks">
+                <span class="feature-guide-icon" aria-hidden="true">i</span>
+                <div>
+                  <strong>Cara mencatat lewat teks</strong>
+                  <ul>
+                    <li>Isi <b>satu transaksi</b> untuk satu kali input: barang, jumlah, dan nominal.</li>
+                    <li>Contoh pemasukan: <q>jual 3 porsi bakmi 60 ribu</q>.</li>
+                    <li>Contoh pengeluaran: <q>beli 2 karung beras 300rb kemarin</q>.</li>
+                    <li>Hasil ditampilkan dulu untuk diperiksa sebelum disimpan.</li>
+                  </ul>
+                </div>
+              </aside>
               <form id="text-form">
                 <label for="transaction-text">Kalimat transaksi</label>
-                <textarea id="transaction-text" name="text" maxlength="500" rows="5" placeholder="3 bakmi laku terjual 60 ribu" required></textarea>
+                <textarea id="transaction-text" name="text" maxlength="500" rows="5" placeholder="3 bakmi laku terjual 60 ribu" required aria-describedby="text-guide"></textarea>
                 <div class="field-meta">
-                  <span>Satu transaksi dalam satu kalimat.</span>
+                  <span>Satu transaksi dalam satu input.</span>
                   <span><span id="character-count">0</span>/500</span>
                 </div>
                 <button class="button button-primary submit-button" id="text-submit" type="submit">
@@ -200,6 +217,17 @@
             </div>
 
             <div class="tab-panel" id="voice-panel" role="tabpanel" aria-labelledby="voice-tab" hidden>
+              <aside class="feature-guide" id="voice-guide" aria-label="Cara mencatat lewat suara">
+                <span class="feature-guide-icon" aria-hidden="true">i</span>
+                <div>
+                  <strong>Cara mencatat lewat suara</strong>
+                  <ul>
+                    <li>Tekan <b>Mulai merekam</b>, lalu izinkan akses mikrofon bila diminta.</li>
+                    <li>Ucapkan satu transaksi dengan jelas, misalnya <q>beli gas elpiji dua tabung empat puluh ribu</q>.</li>
+                    <li>Tekan <b>Berhenti</b> setelah selesai bicara (maksimal 30 detik).</li>
+                  </ul>
+                </div>
+              </aside>
               <div class="voice-recorder">
                 <button class="record-visual" id="record-visual" type="button" aria-label="Mulai merekam suara" title="Mulai merekam suara">
                   <svg viewBox="0 0 24 24">
@@ -218,6 +246,17 @@
             </div>
 
             <div class="tab-panel" id="receipt-panel" role="tabpanel" aria-labelledby="receipt-tab" hidden>
+              <aside class="feature-guide" id="receipt-guide" aria-label="Cara scan foto nota">
+                <span class="feature-guide-icon" aria-hidden="true">i</span>
+                <div>
+                  <strong>Cara scan foto nota</strong>
+                  <ul>
+                    <li>Foto satu nota belanja secara utuh, tegak, dan tidak buram.</li>
+                    <li>Pastikan cahaya cukup dan total belanja terlihat jelas.</li>
+                    <li>Setelah dipindai, periksa nama barang dan harga sebelum menyimpan.</li>
+                  </ul>
+                </div>
+              </aside>
               <form id="receipt-form" class="receipt-capture">
                 
                 <input
@@ -286,48 +325,63 @@
                 <strong id="filter-title">Filter periode</strong>
                 <button class="text-button filter-reset" id="reset-filter-button" type="button">Semua</button>
               </div>
+              <p class="field-hint filter-guide" id="filter-guide">Pilih periode dan kategori untuk menyaring riwayat, grafik, dan ringkasan. Laporan PDF mengikuti filter yang sama.</p>
               <div class="filter-grid">
                 <div class="form-field">
                   <label for="period-mode">Periode</label>
-                  <select id="period-mode">
+                  <select id="period-mode" aria-describedby="period-mode-hint">
                     <option value="week">Minggu</option>
                     <option value="month" selected>Bulan</option>
                     <option value="year">Tahun</option>
                     <option value="custom">Tanggal khusus</option>
                     <option value="all">Semua</option>
                   </select>
+                  <p class="field-hint" id="period-mode-hint">Pilih minggu, bulan, tahun, atau rentang tanggal sendiri.</p>
                 </div>
                 <div class="form-field" id="category-filter-field">
                   <label for="category-filter">Kategori</label>
-                  <select id="category-filter">
+                  <select id="category-filter" aria-describedby="category-filter-hint">
                     <option value="">Semua kategori</option>
                   </select>
+                  <p class="field-hint" id="category-filter-hint">Biarkan &quot;Semua kategori&quot; untuk melihat seluruh transaksi.</p>
                 </div>
                 <div class="form-field period-field" id="week-filter-field" hidden>
                   <label for="week-filter-date">Tanggal dalam minggu</label>
-                  <input id="week-filter-date" type="date">
+                  <input id="week-filter-date" type="date" aria-describedby="week-filter-hint">
+                  <p class="field-hint" id="week-filter-hint">Pilih tanggal mana saja; minggu dihitung Senin–Minggu.</p>
                 </div>
                 <div class="form-field period-field" id="month-filter-field">
                   <label for="month-filter-value">Bulan</label>
-                  <input id="month-filter-value" type="month">
+                  <input id="month-filter-value" type="month" aria-describedby="month-filter-hint">
+                  <p class="field-hint" id="month-filter-hint">Pilih bulan dan tahun yang ingin ditampilkan.</p>
                 </div>
                 <div class="form-field period-field" id="year-filter-field" hidden>
                   <label for="year-filter-value">Tahun</label>
-                  <input id="year-filter-value" type="number" min="1900" max="9999" inputmode="numeric">
+                  <input id="year-filter-value" type="number" min="1900" max="9999" inputmode="numeric" aria-describedby="year-filter-hint">
+                  <p class="field-hint" id="year-filter-hint">Ketik 4 digit tahun, misalnya 2026.</p>
                 </div>
                 <div class="custom-date-fields period-field" id="custom-filter-fields" hidden>
                   <div class="form-field">
                     <label for="custom-start-date">Tanggal mulai</label>
-                    <input id="custom-start-date" type="date">
+                    <input id="custom-start-date" type="date" aria-describedby="custom-date-hint">
                   </div>
                   <div class="form-field">
                     <label for="custom-end-date">Tanggal akhir</label>
-                    <input id="custom-end-date" type="date">
+                    <input id="custom-end-date" type="date" aria-describedby="custom-date-hint">
                   </div>
+                  <p class="field-hint custom-date-hint" id="custom-date-hint">Tanggal mulai harus sama dengan atau sebelum tanggal akhir.</p>
                 </div>
               </div>
               <p class="active-period" id="active-period">Menampilkan bulan berjalan.</p>
               <p class="field-error" id="filter-error" role="alert"></p>
+              <div class="report-actions">
+                <button class="button button-secondary compact-button submit-button report-button" id="download-report-button" type="button" aria-describedby="report-hint">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"></path></svg>
+                  <span class="button-label">Unduh laporan PDF</span>
+                  <span class="spinner" aria-hidden="true"></span>
+                </button>
+                <p class="field-hint" id="report-hint">Berisi ringkasan dan rincian transaksi sesuai periode &amp; kategori yang dipilih.</p>
+              </div>
             </div>
             <section class="category-summary" id="category-summary" aria-labelledby="category-summary-title" hidden>
               <div class="category-summary-heading">
@@ -466,11 +520,13 @@
         <div class="manual-form-grid">
           <div class="form-field">
             <label for="receipt-confirm-merchant">Nama toko (opsional)</label>
-            <input id="receipt-confirm-merchant" type="text" maxlength="200" autocomplete="off" placeholder="Contoh: Indomaret">
+            <input id="receipt-confirm-merchant" type="text" maxlength="200" autocomplete="off" placeholder="Contoh: Indomaret" aria-describedby="receipt-confirm-merchant-hint">
+            <p class="field-hint" id="receipt-confirm-merchant-hint">Nama toko akan menjadi judul transaksi di riwayat.</p>
           </div>
           <div class="form-field">
             <label for="receipt-confirm-date">Tanggal transaksi</label>
-            <input id="receipt-confirm-date" type="date" required>
+            <input id="receipt-confirm-date" type="date" required aria-describedby="receipt-confirm-date-hint">
+            <p class="field-hint" id="receipt-confirm-date-hint">Sesuaikan dengan tanggal yang tercetak pada nota.</p>
           </div>
           <div class="receipt-calculated-total" aria-live="polite">
             <span>Total transaksi dari rincian barang</span>
@@ -512,34 +568,41 @@
         <div class="manual-form-grid">
           <div class="form-field">
             <label for="manual-transaction-type">Jenis transaksi</label>
-            <select id="manual-transaction-type" required>
+            <select id="manual-transaction-type" required aria-describedby="manual-type-hint">
               <option value="income">Pemasukan</option>
               <option value="expense">Pengeluaran</option>
             </select>
+            <p class="field-hint" id="manual-type-hint">Pemasukan = uang masuk (penjualan). Pengeluaran = uang keluar (belanja, biaya).</p>
           </div>
           <div class="form-field">
             <label for="manual-date">Tanggal</label>
-            <input id="manual-date" type="date" required>
+            <input id="manual-date" type="date" required aria-describedby="manual-date-hint">
+            <p class="field-hint" id="manual-date-hint">Tanggal terjadinya transaksi.</p>
           </div>
           <div class="form-field manual-price-field">
             <label for="manual-total-price">Nominal</label>
-            <input id="manual-total-price" type="number" min="1" step="1" inputmode="numeric" placeholder="250000" required>
+            <input id="manual-total-price" type="number" min="1" step="1" inputmode="numeric" placeholder="250000" required aria-describedby="manual-price-hint">
+            <p class="field-hint" id="manual-price-hint">Total rupiah tanpa titik atau &quot;Rp&quot;, misalnya 250000.</p>
           </div>
           <div class="form-field">
             <label for="manual-item-name">Nama barang <span>(opsional)</span></label>
-            <input id="manual-item-name" type="text" maxlength="500">
+            <input id="manual-item-name" type="text" maxlength="500" aria-describedby="manual-item-hint">
+            <p class="field-hint" id="manual-item-hint">Nama barang atau jasa yang dijual/dibeli, misalnya Bakmi ayam.</p>
           </div>
           <div class="form-field">
             <label for="manual-quantity">Quantity <span>(opsional)</span></label>
-            <input id="manual-quantity" type="number" min="0.01" step="any" inputmode="decimal">
+            <input id="manual-quantity" type="number" min="0.01" step="any" inputmode="decimal" aria-describedby="manual-quantity-hint">
+            <p class="field-hint" id="manual-quantity-hint">Banyaknya barang; boleh desimal, misalnya 1.5.</p>
           </div>
           <div class="form-field">
             <label for="manual-unit">Unit <span>(opsional)</span></label>
-            <input id="manual-unit" type="text" maxlength="500" placeholder="porsi, kg, karung">
+            <input id="manual-unit" type="text" maxlength="500" placeholder="porsi, kg, karung" aria-describedby="manual-unit-hint">
+            <p class="field-hint" id="manual-unit-hint">Satuan dari jumlah di atas.</p>
           </div>
           <div class="form-field manual-note-field">
             <label for="manual-note">Catatan <span>(opsional)</span></label>
-            <textarea id="manual-note" maxlength="500" rows="3"></textarea>
+            <textarea id="manual-note" maxlength="500" rows="3" aria-describedby="manual-note-hint"></textarea>
+            <p class="field-hint" id="manual-note-hint">Keterangan tambahan, misalnya pesanan katering Bu Sari.</p>
           </div>
         </div>
         <section class="category-confirm-section">
@@ -548,13 +611,17 @@
           <div class="category-pick-grid" id="manual-form-category-grid" role="group" aria-label="Preset kategori UMKM"></div>
           <div class="form-field">
             <label for="manual-form-custom-category">Kategori lain <span>(opsional)</span></label>
-            <input id="manual-form-custom-category" type="text" list="category-presets" maxlength="50" autocomplete="off" placeholder="Tulis kategori sendiri, misalnya Gas LPG">
+            <input id="manual-form-custom-category" type="text" list="category-presets" maxlength="50" autocomplete="off" placeholder="Tulis kategori sendiri, misalnya Gas LPG" aria-describedby="manual-custom-category-hint">
+            <p class="field-hint" id="manual-custom-category-hint">Isi jika kategori tidak ada di pilihan. Kategori baru otomatis tersimpan sebagai pilihan untuk transaksi berikutnya.</p>
           </div>
         </section>
         <p class="field-error" id="manual-form-error" role="alert"></p>
         <div class="dialog-actions">
           <button class="button button-secondary" id="cancel-transaction-form-button" type="button">Batal</button>
-          <button class="button button-primary" type="submit">Simpan transaksi</button>
+          <button class="button button-primary" id="manual-form-submit" type="submit">
+            <span class="button-label" id="manual-form-submit-label">Simpan transaksi</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
         </div>
       </form>
     </dialog>
@@ -575,34 +642,41 @@
         <div class="manual-form-grid">
           <div class="form-field">
             <label for="transaction-confirm-type">Jenis transaksi</label>
-            <select id="transaction-confirm-type" required>
+            <select id="transaction-confirm-type" required aria-describedby="confirm-type-hint">
               <option value="income">Pemasukan</option>
               <option value="expense">Pengeluaran</option>
             </select>
+            <p class="field-hint" id="confirm-type-hint">Ubah jika jenis transaksi terdeteksi keliru.</p>
           </div>
           <div class="form-field">
             <label for="transaction-confirm-date">Tanggal</label>
-            <input id="transaction-confirm-date" type="date" required>
+            <input id="transaction-confirm-date" type="date" required aria-describedby="confirm-date-hint">
+            <p class="field-hint" id="confirm-date-hint">Kata seperti &quot;kemarin&quot; sudah diubah menjadi tanggal; periksa kembali.</p>
           </div>
           <div class="form-field manual-price-field">
             <label for="transaction-confirm-total-price">Nominal</label>
-            <input id="transaction-confirm-total-price" type="text" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" placeholder="250.000" required>
+            <input id="transaction-confirm-total-price" type="text" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" placeholder="250.000" required aria-describedby="confirm-price-hint">
+            <p class="field-hint" id="confirm-price-hint">Total rupiah; titik pemisah ribuan ditambahkan otomatis.</p>
           </div>
           <div class="form-field">
             <label for="transaction-confirm-item-name">Nama barang <span>(opsional)</span></label>
-            <input id="transaction-confirm-item-name" type="text" maxlength="500">
+            <input id="transaction-confirm-item-name" type="text" maxlength="500" aria-describedby="confirm-item-hint">
+            <p class="field-hint" id="confirm-item-hint">Kosongkan jika tidak ada nama barang.</p>
           </div>
           <div class="form-field">
             <label for="transaction-confirm-quantity">Quantity <span>(opsional)</span></label>
-            <input id="transaction-confirm-quantity" type="number" min="0.01" step="any" inputmode="decimal">
+            <input id="transaction-confirm-quantity" type="number" min="0.01" step="any" inputmode="decimal" aria-describedby="confirm-quantity-hint">
+            <p class="field-hint" id="confirm-quantity-hint">Banyaknya barang, bukan harga.</p>
           </div>
           <div class="form-field">
             <label for="transaction-confirm-unit">Unit <span>(opsional)</span></label>
-            <input id="transaction-confirm-unit" type="text" maxlength="500" placeholder="porsi, kg, karung">
+            <input id="transaction-confirm-unit" type="text" maxlength="500" placeholder="porsi, kg, karung" aria-describedby="confirm-unit-hint">
+            <p class="field-hint" id="confirm-unit-hint">Satuan dari jumlah, misalnya porsi atau kg.</p>
           </div>
           <div class="form-field manual-note-field" id="transaction-confirm-note-field">
             <label for="transaction-confirm-note">Catatan <span>(opsional)</span></label>
-            <textarea id="transaction-confirm-note" maxlength="500" rows="3"></textarea>
+            <textarea id="transaction-confirm-note" maxlength="500" rows="3" aria-describedby="confirm-note-hint"></textarea>
+            <p class="field-hint" id="confirm-note-hint">Keterangan tambahan (opsional).</p>
           </div>
         </div>
         <section class="category-confirm-section">
@@ -611,7 +685,8 @@
           <div class="category-pick-grid" id="transaction-confirm-category-grid" role="group" aria-label="Preset kategori UMKM"></div>
           <div class="form-field">
             <label for="transaction-confirm-custom-category">Kategori lain <span>(opsional)</span></label>
-            <input id="transaction-confirm-custom-category" type="text" list="category-presets" maxlength="50" autocomplete="off" placeholder="Tulis kategori sendiri, misalnya Gas LPG">
+            <input id="transaction-confirm-custom-category" type="text" list="category-presets" maxlength="50" autocomplete="off" placeholder="Tulis kategori sendiri, misalnya Gas LPG" aria-describedby="confirm-custom-category-hint">
+            <p class="field-hint" id="confirm-custom-category-hint">Isi jika kategori tidak ada di pilihan. Kategori baru otomatis tersimpan sebagai pilihan untuk transaksi berikutnya.</p>
           </div>
         </section>
         <p class="field-error" id="transaction-confirm-error" role="alert"></p>
@@ -637,7 +712,8 @@
       <div class="category-pick-grid" id="category-pick-grid" role="group" aria-label="Preset kategori UMKM"></div>
       <div class="form-field">
         <label for="category-pick-custom">Kategori lain <span>(opsional)</span></label>
-        <input id="category-pick-custom" type="text" list="category-presets" maxlength="50" autocomplete="off" placeholder="Tulis kategori sendiri, misalnya Gas LPG">
+        <input id="category-pick-custom" type="text" list="category-presets" maxlength="50" autocomplete="off" placeholder="Tulis kategori sendiri, misalnya Gas LPG" aria-describedby="category-pick-custom-hint">
+        <p class="field-hint" id="category-pick-custom-hint">Isi jika kategori tidak ada di pilihan. Kategori baru otomatis tersimpan sebagai pilihan berikutnya.</p>
       </div>
       <p class="category-pick-hint">Pilih salah satu kategori agar transaksi mudah difilter dan diringkas.</p>
       <p class="field-error" id="category-pick-error" role="alert"></p>
@@ -655,6 +731,6 @@
 
     <datalist id="category-presets"></datalist>
 
-    <script type="module" src="/app.js?v=30"></script>
+    <script type="module" src="/app.js?v=33"></script>
   </body>
 </html>

@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "CatatKas E2E",
+  "type": "collection",
+  "ignore": ["node_modules", ".git", "fixtures"],
+  "scripts": {
+    "filesystemAccess": { "allow": false }
+  }
+}

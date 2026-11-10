@@ -212,6 +212,49 @@ export async function listTransactions(options = {}) {
   return readDatabaseResponse(response);
 }
 
+export function transactionReportQuery({ start = null, end = null, category = "", label = "" } = {}) {
+  const params = new URLSearchParams();
+  if (start && end) {
+    params.set("start", start);
+    params.set("end", end);
+  }
+  const categoryValue = String(category || "").trim();
+  if (categoryValue) params.set("category", categoryValue);
+  const labelValue = String(label || "").trim().slice(0, 100);
+  if (labelValue) params.set("label", labelValue);
+  return params.toString();
+}
+
+function reportFilename(response, fallback) {
+  const header = response.headers?.get?.("Content-Disposition") || "";
+  const match = header.match(/filename="?([^";]+)"?/i);
+  return match ? match[1] : fallback;
+}
+
+export async function downloadTransactionReport(filters = {}, options = {}) {
+  const query = transactionReportQuery(filters);
+  const response = await databaseFetch(`/transactions/report.pdf${query ? `?${query}` : ""}`, {
+    fetchImpl: options.fetchImpl,
+    method: "GET",
+    headers: { Accept: "application/pdf" },
+  });
+  if (!response.ok) {
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      
+    }
+    throw new ApiError(
+      extractErrorMessage(payload, "Laporan PDF gagal dibuat. Silakan coba lagi."),
+      response.status,
+    );
+  }
+  const blob = await response.blob();
+  const suffix = filters.start && filters.end ? `${filters.start}_${filters.end}` : "semua";
+  return { blob, filename: reportFilename(response, `laporan-catatkas-${suffix}.pdf`) };
+}
+
 export async function createTransactionRemote(record, options = {}) {
   const response = await databaseFetch("/transactions", {
     fetchImpl: options.fetchImpl,

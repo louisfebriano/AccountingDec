@@ -56,6 +56,8 @@ from .database import (
     DatabaseUnavailableError,
     database_is_configured,
 )
+from .report_pdf import build_transaction_report_pdf, category_label
+from .time_utils import today_wib
 from .transaction_repository import (
     DatabaseSchemaError,
     TransactionConflictError,
@@ -809,6 +811,70 @@ def _voice_response(result: dict, transcript: str, normalized_text: str) -> dict
     }
 
 
+async def _process_voice_transcript(
+    transcript: str,
+    parsed_reference_date,
+    request: Request,
+    request_id: str,
+    audit_input: dict,
+) -> dict:
+    """Koreksi typo, normalisasi bilangan, dan ekstraksi untuk transkrip suara.
+
+    Dipakai bersama oleh /extract/audio (setelah Whisper) dan
+    /extract/voice-transcript (transkrip dikirim langsung untuk pengujian).
+    """
+    corrected_text, normalized_text, normalization_method = await run_in_threadpool(
+        _normalize_voice_input,
+        transcript,
+        request_id,
+    )
+    audit_input["llama_corrected_text"] = corrected_text
+    audit_input["normalized_text"] = normalized_text
+    audit_input["normalization_method"] = normalization_method
+    _merge_audit_metadata(request, method="voice", input=audit_input)
+    logger.info(
+        "[voice:%s] llama_corrected_text=%r method=%s",
+        request_id,
+        corrected_text,
+        normalization_method,
+    )
+    logger.info("[voice:%s] normalized_text=%r", request_id, normalized_text)
+    log_voice_event(
+        request_id,
+        "normalized",
+        llama_corrected_text=corrected_text,
+        normalized_text=normalized_text,
+        normalization_method=normalization_method,
+    )
+
+    result = await run_in_threadpool(
+        extract_transaction,
+        normalized_text,
+        reference_date=parsed_reference_date,
+    )
+    logger.info(
+        "[voice:%s] extraction success=%s out_of_context=%s data=%r error=%r",
+        request_id,
+        result.get("success", False),
+        result.get("out_of_context", False),
+        result.get("data"),
+        result.get("error"),
+    )
+    log_voice_event(
+        request_id,
+        "extraction",
+        success=bool(result.get("success", False)),
+        out_of_context=bool(result.get("out_of_context", False)),
+        data=result.get("data"),
+        error=result.get("error"),
+    )
+
+    if result.get("out_of_context"):
+        raise HTTPException(status_code=422, detail=result["error"])
+
+    return _voice_response(result, transcript, normalized_text)
+
+
 @app.post("/extract/audio", name="extract.audio")
 async def extract_audio(
     file: UploadFile = File(...),
@@ -868,56 +934,9 @@ async def extract_audio(
                 detail="Tidak ditemukan ucapan yang dapat dikenali pada audio",
             )
 
-        corrected_text, normalized_text, normalization_method = await run_in_threadpool(
-            _normalize_voice_input,
-            transcript,
-            request_id,
+        return await _process_voice_transcript(
+            transcript, parsed_reference_date, request, request_id, audit_input
         )
-        audit_input["llama_corrected_text"] = corrected_text
-        audit_input["normalized_text"] = normalized_text
-        audit_input["normalization_method"] = normalization_method
-        _merge_audit_metadata(request, method="voice", input=audit_input)
-        logger.info(
-            "[voice:%s] llama_corrected_text=%r method=%s",
-            request_id,
-            corrected_text,
-            normalization_method,
-        )
-        logger.info("[voice:%s] normalized_text=%r", request_id, normalized_text)
-        log_voice_event(
-            request_id,
-            "normalized",
-            llama_corrected_text=corrected_text,
-            normalized_text=normalized_text,
-            normalization_method=normalization_method,
-        )
-
-        result = await run_in_threadpool(
-            extract_transaction,
-            normalized_text,
-            reference_date=parsed_reference_date,
-        )
-        logger.info(
-            "[voice:%s] extraction success=%s out_of_context=%s data=%r error=%r",
-            request_id,
-            result.get("success", False),
-            result.get("out_of_context", False),
-            result.get("data"),
-            result.get("error"),
-        )
-        log_voice_event(
-            request_id,
-            "extraction",
-            success=bool(result.get("success", False)),
-            out_of_context=bool(result.get("out_of_context", False)),
-            data=result.get("data"),
-            error=result.get("error"),
-        )
-
-        if result.get("out_of_context"):
-            raise HTTPException(status_code=422, detail=result["error"])
-
-        return _voice_response(result, transcript, normalized_text)
     except HTTPException as exc:
         log_voice_event(
             request_id,
@@ -1077,6 +1096,62 @@ def _build_receipt_extraction(
     )
 
 
+class VoiceTranscriptRequest(BaseModel):
+    transcript: str = Field(min_length=1, max_length=500)
+    reference_date: Optional[str] = None
+
+
+@app.post("/extract/voice-transcript", name="extract.voice_transcript")
+async def extract_voice_transcript(
+    req: VoiceTranscriptRequest,
+    user: AuthenticatedUser = Depends(require_authenticated_user),
+    request: Request = None,
+):
+    """Jalankan pipeline suara mulai dari transkrip (tanpa Whisper).
+
+    Berguna untuk pengujian end-to-end (misalnya Bruno): kalimat diperlakukan
+    seperti hasil Whisper, lalu melewati koreksi typo Llama, normalisasi
+    bilangan, dan ekstraksi yang sama dengan /extract/audio.
+    """
+    transcript = req.transcript.strip()
+    request_id = uuid.uuid4().hex[:8]
+    audit_input: dict = {
+        "reference_date": req.reference_date,
+        "transcript": transcript,
+        "input_mode": "transcript",
+    }
+    _merge_audit_metadata(
+        request, method="voice", request_id=request_id, input=audit_input
+    )
+    parsed_reference_date = _parse_reference_date(req.reference_date)
+    if not transcript:
+        raise HTTPException(status_code=422, detail="Transkrip suara kosong.")
+    if ai_proxy.ai_service_is_configured():
+        return await _relay_ai_response(
+            ai_proxy.extract_voice_transcript(transcript, req.reference_date)
+        )
+    log_voice_event(
+        request_id,
+        "transcript",
+        user_id=getattr(user, "id", None),
+        transcript=transcript,
+        input_mode="transcript",
+    )
+    try:
+        return await _process_voice_transcript(
+            transcript, parsed_reference_date, request, request_id, audit_input
+        )
+    except HTTPException as exc:
+        log_voice_event(request_id, "rejected", status_code=exc.status_code, error=exc.detail)
+        raise
+    except Exception:
+        logger.exception("Pemrosesan transkrip suara gagal")
+        raise HTTPException(
+            status_code=500,
+            detail="Transkrip suara gagal diproses. Silakan coba lagi.",
+        ) from None
+
+
 @app.post("/extract/receipt", name="extract.receipt")
 async def extract_receipt_endpoint(
     file: UploadFile = File(...),
@@ -1090,7 +1165,7 @@ async def extract_receipt_endpoint(
     }
     _merge_audit_metadata(request, method="receipt", input=audit_input)
     parsed_reference_date = _parse_reference_date(reference_date)
-    effective_reference_date = parsed_reference_date or date.today()
+    effective_reference_date = parsed_reference_date or today_wib()
     suffix, expected_format = _resolve_receipt_upload(file)
     audit_input["image"]["format"] = expected_format
     temp_path: Optional[Path] = None
@@ -1243,6 +1318,74 @@ def list_transactions(
         record_count=len(records),
     )
     return {"success": True, "data": records, "error": None}
+
+
+@app.get("/transactions/report.pdf", name="transaction.report_pdf")
+def download_transaction_report(
+    request: Request,
+    start: Optional[date] = Query(default=None, description="Tanggal awal (YYYY-MM-DD)"),
+    end: Optional[date] = Query(default=None, description="Tanggal akhir (YYYY-MM-DD)"),
+    category: Optional[str] = Query(default=None, max_length=50),
+    label: Optional[str] = Query(default=None, max_length=100),
+    user: AuthenticatedUser = Depends(require_authenticated_user),
+):
+    """Unduh laporan transaksi PDF sesuai filter periode dan kategori di PWA."""
+    if (start is None) != (end is None):
+        raise HTTPException(
+            status_code=422,
+            detail="Tanggal mulai dan tanggal akhir laporan wajib diisi bersamaan.",
+        )
+    if start is not None and end is not None and start > end:
+        raise HTTPException(
+            status_code=422,
+            detail="Tanggal mulai laporan tidak boleh melewati tanggal akhir.",
+        )
+    category_filter = (category or "").strip() or None
+    try:
+        records = get_transaction_repository().list_for_period(
+            user.id, start=start, end=end
+        )
+    except (
+        DatabaseNotConfiguredError,
+        DatabaseSchemaError,
+        DatabaseUnavailableError,
+    ) as exc:
+        raise _database_http_error(exc) from None
+    if category_filter:
+        records = [
+            record for record in records
+            if category_label(record.get("category")) == category_filter
+        ]
+    period_label = (label or "").strip() or (
+        "Semua transaksi" if start is None else ""
+    )
+    pdf = build_transaction_report_pdf(
+        records,
+        period_label=period_label,
+        start=start,
+        end=end,
+        category=category_filter,
+        account_email=user.email,
+    )
+    suffix = f"{start.isoformat()}_{end.isoformat()}" if start and end else "semua"
+    _merge_audit_metadata(
+        request,
+        method="report_pdf",
+        input={
+            "start": start.isoformat() if start else None,
+            "end": end.isoformat() if end else None,
+            "category": category_filter,
+        },
+        record_count=len(records),
+    )
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="laporan-catatkas-{suffix}.pdf"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/transactions/{transaction_id}", name="transaction.get")

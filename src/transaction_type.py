@@ -97,6 +97,21 @@ EXPENSE_CONTEXT_PATTERNS = (
     _OUTFLOW_VERB_PATTERN,
 )
 
+# Transfer uang tidak memiliki barang. Arah ditentukan kata depan tujuan/asal:
+# "transfer 200rb ke mas joko" = uang keluar, "terima transfer dari pelanggan" = masuk.
+_TRANSFER_VERB = r"(?:transfer|transferan|tf|trf)"
+_SEND_MONEY_VERB = r"(?:kirim|ngirim|mengirim|kirimin|ngirimin|mengirimkan)"
+_MONEY_WORD = r"(?:uang|duit|dana|saldo)"
+
+_TRANSFER_OUT_PATTERN = re.compile(
+    rf"\b(?:{_TRANSFER_VERB}|{_SEND_MONEY_VERB}\s+(?:{_MONEY_WORD}|{_NOMINAL_PATTERN}))"
+    rf"\b.{{0,60}}?\bke\b"
+)
+_TRANSFER_IN_PATTERN = re.compile(
+    rf"\b(?:terima|nerima|menerima|dapat|dapet|ada)\s+(?:{_TRANSFER_VERB}|kiriman)\b"
+    rf"|\b(?:{_TRANSFER_VERB}|kiriman)\s+(?:{_MONEY_WORD}\s+)?(?:masuk|dari)\b"
+)
+
 GENERAL_INCOME_PHRASES = (
     "pemasukan",
     "pemasukkan",
@@ -138,11 +153,16 @@ def _matches_context(text: str, patterns: Iterable[Pattern[str]]) -> bool:
     return any(pattern.search(text) is not None for pattern in patterns)
 
 
-def classify_transaction_type(text: str) -> TransactionType:
-    if not text or not text.strip():
+def _transfer_direction(normalized: str) -> TransactionType:
+    incoming = _TRANSFER_IN_PATTERN.search(normalized) is not None
+    outgoing = _TRANSFER_OUT_PATTERN.search(normalized) is not None
+    if incoming == outgoing:
         return "unknown"
+    return "income" if incoming else "expense"
 
-    normalized = _normalize_for_matching(text)
+
+def _phrase_signals(normalized: str) -> tuple[bool, bool]:
+    """Sinyal pemasukan/pengeluaran selain transfer (jual, beli, bayar, dst.)."""
     customer_purchase = _CUSTOMER_PURCHASE_PATTERN.search(normalized) is not None
     has_purchase = _PURCHASE_PATTERN.search(normalized) is not None
     has_income = (
@@ -157,9 +177,37 @@ def classify_transaction_type(text: str) -> TransactionType:
         or (has_purchase and not customer_purchase)
     )
 
+    return has_income, has_expense
+
+
+def classify_transaction_type(text: str) -> TransactionType:
+    if not text or not text.strip():
+        return "unknown"
+
+    normalized = _normalize_for_matching(text)
+    has_income, has_expense = _phrase_signals(normalized)
+    transfer = _transfer_direction(normalized)
+    has_income = has_income or transfer == "income"
+    has_expense = has_expense or transfer == "expense"
+
     if has_income == has_expense:
         return "unknown"
     return "income" if has_income else "expense"
+
+
+def money_transfer_type(text: str) -> TransactionType:
+    """Arah transfer uang murni (tanpa jual/beli/bayar barang), atau ``unknown``.
+
+    Transfer murni tidak menyebut barang, sehingga dapat diekstrak tanpa model:
+    item_name, quantity, dan unit selalu ``null``.
+    """
+    if not text or not text.strip():
+        return "unknown"
+    normalized = _normalize_for_matching(text)
+    has_income, has_expense = _phrase_signals(normalized)
+    if has_income or has_expense:
+        return "unknown"
+    return _transfer_direction(normalized)
 
 #tanpa model
 def is_general_income_transaction(text: str) -> bool:

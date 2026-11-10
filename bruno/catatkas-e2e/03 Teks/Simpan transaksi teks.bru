@@ -1,0 +1,52 @@
+meta {
+  name: Simpan transaksi teks (dari TC-01)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/transactions
+  body: json
+  auth: none
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const draft = JSON.parse(bru.getVar("textDraft") || "null");
+  if (!draft || !draft.success) {
+    throw new Error("Draf teks belum ada atau gagal; jalankan request ekstraksi lebih dulu.");
+  }
+  const d = draft.data;
+  req.setBody({
+    source: "text",
+    transaction_type: d.transaction_type,
+    item_name: d.item_name,
+    quantity: d.quantity,
+    unit: d.unit,
+    total_price: Math.round(Number(d.total_price)),
+    date: d.date,
+    original_text: draft.input,
+    transcript: null,
+    normalized_text: null,
+    category: "Bahan baku",
+    reference_date: bru.getVar("referenceDate"),
+    receipt: null
+  });
+}
+
+script:post-response {
+  const ids = JSON.parse(bru.getVar("createdIds") || "[]");
+  if (res.getBody()?.data?.id) ids.push(res.getBody().data.id);
+  bru.setVar("createdIds", JSON.stringify(ids));
+}
+
+tests {
+  test("Transaksi tersimpan di database", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().success).to.equal(true);
+    expect(res.getBody().data.source).to.equal("text");
+  });
+}

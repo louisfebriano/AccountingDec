@@ -1,0 +1,17 @@
+meta {
+  name: Akses setelah logout (negatif)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/transactions
+  body: none
+  auth: none
+}
+
+tests {
+  test("Riwayat tidak bisa diakses tanpa login", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

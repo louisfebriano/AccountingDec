@@ -874,9 +874,12 @@ def build_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", default="results/evaluation_report.json")
     parser.add_argument(
         "--reference-date",
-        required=True,
+        default=_reference_date(config.EVAL_REFERENCE_DATE),
         type=_reference_date,
-        help="Tanggal tetap YYYY-MM-DD untuk resolver tanggal post-processing.",
+        help=(
+            "Tanggal tetap YYYY-MM-DD untuk resolver tanggal post-processing "
+            f"(default: {config.EVAL_REFERENCE_DATE}, dari EVAL_REFERENCE_DATE)."
+        ),
     )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-error-examples", type=int, default=20)

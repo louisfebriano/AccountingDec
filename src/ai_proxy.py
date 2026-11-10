@@ -87,6 +87,15 @@ async def extract_text(text: str, reference_date: str | None) -> AIResponse:
     )
 
 
+async def extract_voice_transcript(
+    transcript: str, reference_date: str | None
+) -> AIResponse:
+    return await _send(
+        "/extract/voice-transcript",
+        json={"transcript": transcript, "reference_date": reference_date},
+    )
+
+
 async def extract_audio(
     content: bytes,
     filename: str,

@@ -1,0 +1,36 @@
+script:pre-request {
+  // Tanggal acuan (WIB) untuk kata relatif seperti "tadi" atau "kemarin".
+  if (!bru.getVar("referenceDate")) {
+    const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    bru.setVar("referenceDate", wib.toISOString().slice(0, 10));
+  }
+  // Session CatatKas memakai cookie HttpOnly. Cookie hasil login dikirim ulang
+  // secara eksplisit agar alur sama di Bruno App maupun Bruno CLI.
+  const access = bru.getVar("accessToken");
+  const refresh = bru.getVar("refreshToken");
+  if (access) {
+    const parts = [`catatkas_access_token=${access}`];
+    if (refresh) parts.push(`catatkas_refresh_token=${refresh}`);
+    req.setHeader("Cookie", parts.join("; "));
+  }
+}
+
+docs {
+  # CatatKas — koleksi uji end-to-end
+
+  Urutan: Health → Login → Teks → Suara → Foto Nota → Verifikasi → Logout.
+  Jalankan seluruh koleksi dengan **Runner** (urut berdasarkan nomor folder).
+
+  1. Pilih environment **Local** atau **Render**, isi `email` dan `password`
+     (variabel rahasia, tidak ikut tersimpan ke file).
+  2. Fitur suara diuji lewat **transkrip kalimat** (`/extract/voice-transcript`):
+     ubah kalimat di tab Vars request "Ekstrak suara (transkrip kalimat)".
+     Kalimat melewati koreksi typo Llama, normalisasi bilangan, dan ekstraksi
+     yang sama dengan file audio. Request file audio tetap ada sebagai opsi
+     (butuh `fixtures/suara.webm`).
+  3. Foto nota contoh ada di `fixtures/nota.jpeg`.
+
+  Setiap ekstraksi hanya menghasilkan draf; transaksi baru tersimpan pada
+  request "Simpan transaksi …". Folder Verifikasi menghapus kembali transaksi
+  uji yang dibuat koleksi ini.
+}

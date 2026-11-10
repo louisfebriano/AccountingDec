@@ -1,7 +1,6 @@
 
 import json
 import warnings
-from datetime import date
 from threading import Lock, RLock
 
 from . import config
@@ -11,8 +10,10 @@ from .price_utils import extract_price_from_text
 from .transaction_type import (
     classify_transaction_type,
     is_general_income_transaction,
+    money_transfer_type,
 )
 from .validation import validate_transaction_context
+from .time_utils import today_wib
 
 warnings.filterwarnings(
     "ignore", message="Position ids are not supported for parameter efficient tuning*"
@@ -40,13 +41,24 @@ RECEIPT_GENERATION_STOP_STRINGS = [
 
 
 def _extract_general_income(user_input: str, reference_date=None) -> dict:
+    return _extract_without_item(user_input, "income", reference_date=reference_date)
+
+
+def _extract_without_item(user_input: str, transaction_type: str, reference_date=None) -> dict:
+    """Ekstraksi tanpa model untuk transaksi yang tidak menyebut barang.
+
+    Dipakai untuk pemasukan umum dan transfer uang murni. Field yang tidak
+    tercantum pada input (item_name, quantity, unit) selalu null; tanggal
+    diambil dari aturan tanggal relatif ("tadi", "kemarin", ...).
+    """
     total_price = extract_price_from_text(user_input)
     if total_price is None:
+        label = "pemasukan" if transaction_type == "income" else "pengeluaran"
         return {
             "success": False,
             "input": user_input,
             "data": None,
-            "error": "Nominal pemasukan tidak ditemukan atau formatnya tidak dikenali",
+            "error": f"Nominal {label} tidak ditemukan atau formatnya tidak dikenali",
             "raw_output": None,
             "out_of_context": False,
         }
@@ -64,7 +76,7 @@ def _extract_general_income(user_input: str, reference_date=None) -> dict:
         deterministic_output,
         user_input=user_input,
         reference_date=reference_date,
-        transaction_type="income",
+        transaction_type=transaction_type,
     )
     return {
         "success": result["success"],
@@ -207,7 +219,12 @@ def extract_transaction(user_input: str, adapter_path: str = None, reference_dat
     if is_general_income_transaction(user_input):
         return _extract_general_income(user_input, reference_date=reference_date)
 
-    effective_reference_date = reference_date or date.today()
+    if money_transfer_type(user_input) == transaction_type:
+        return _extract_without_item(
+            user_input, transaction_type, reference_date=reference_date
+        )
+
+    effective_reference_date = reference_date or today_wib()
     prompt = build_inference_prompt(user_input, effective_reference_date)
     raw_output = generate_with_adapter(
         prompt,

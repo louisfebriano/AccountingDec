@@ -1,0 +1,25 @@
+meta {
+  name: TC-08 mau ristok (negatif)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/extract
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "text": "saya mau ristok 2 dus kotak makan",
+    "reference_date": "{{referenceDate}}"
+  }
+}
+
+tests {
+  test("Ditolak karena transaksi belum terjadi", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody().detail).to.contain("belum terjadi");
+  });
+}

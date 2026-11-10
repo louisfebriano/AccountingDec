@@ -83,6 +83,8 @@ TRAIN_VALIDATION_DATA_PATH = os.getenv(
     "data/processed/validation-six-fields.jsonl",
 )
 EVAL_DATA_PATH = "data/processed/eval-six-fields.jsonl"
+# Tanggal referensi tetap untuk evaluasi agar hasil tidak bergantung jam sistem.
+EVAL_REFERENCE_DATE = os.getenv("EVAL_REFERENCE_DATE", "2026-08-24")
 TRAIN_REFERENCE_DATE = os.getenv("TRAIN_REFERENCE_DATE", "2026-08-24")
 TRAIN_REFERENCE_DATE_VARIANTS = int(os.getenv("TRAIN_REFERENCE_DATE_VARIANTS", "4"))
 TRAIN_REFERENCE_DATE_STEP_DAYS = int(

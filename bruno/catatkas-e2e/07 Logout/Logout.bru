@@ -1,0 +1,22 @@
+meta {
+  name: Logout
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/logout
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("accessToken", "");
+  bru.setVar("refreshToken", "");
+}
+
+tests {
+  test("Logout berhasil", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

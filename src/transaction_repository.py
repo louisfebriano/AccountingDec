@@ -3,13 +3,17 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from threading import Lock
 from typing import Any, Iterable, Mapping
 
 from . import config
 from .database import DatabaseUnavailableError, get_database_engine
 from .transaction_schema import TransactionCreate, TransactionUpdate
+from .time_utils import now_wib, to_wib
+
+# Batas jumlah transaksi dalam satu laporan PDF agar query dan berkas tetap ringan.
+REPORT_MAX_TRANSACTIONS = 5000
 
 
 class DatabaseSchemaError(RuntimeError):
@@ -267,7 +271,7 @@ class TransactionRepository:
         from sqlalchemy import insert
 
         transaction_id = str(uuid.uuid4())
-        now = datetime.now(timezone.utc)
+        now = now_wib()
         tables = self._tables()
         connection.execute(
             insert(tables.transactions).values(
@@ -394,9 +398,9 @@ class TransactionRepository:
                     for item in items_by_receipt.get(receipt_id, [])
                 ],
             }
-        created_at = self._optional_value(row, "created_at")
+        created_at = to_wib(self._optional_value(row, "created_at"))
         if created_at is None:
-            created_at = datetime.now(timezone.utc)
+            created_at = now_wib()
         return {
             "id": transaction_id,
             "user_id": str(row["user_id"]),
@@ -416,7 +420,7 @@ class TransactionRepository:
             "extraction_method": self._optional_value(row, "extraction_method"),
             "receipt": receipt,
             "created_at": created_at,
-            "updated_at": self._optional_value(row, "updated_at"),
+            "updated_at": to_wib(self._optional_value(row, "updated_at")),
         }
 
     def _list(
@@ -425,21 +429,30 @@ class TransactionRepository:
         user_id: str,
         *,
         limit: int,
+        start: date | None = None,
+        end: date | None = None,
+        max_limit: int = 500,
     ) -> list[dict[str, Any]]:
         from sqlalchemy import desc, select
 
         tables = self._tables()
-        order_columns = [desc(tables.transactions.c[tables.transaction_date_column])]
+        date_column = tables.transactions.c[tables.transaction_date_column]
+        order_columns = [desc(date_column)]
         if "created_at" in tables.transactions.c:
             order_columns.append(desc(tables.transactions.c.created_at))
+        conditions = [
+            tables.transactions.c.user_id
+            == _database_id(tables.transactions.c.user_id, user_id)
+        ]
+        if start is not None:
+            conditions.append(date_column >= start)
+        if end is not None:
+            conditions.append(date_column <= end)
         rows = connection.execute(
             select(tables.transactions)
-            .where(
-                tables.transactions.c.user_id
-                == _database_id(tables.transactions.c.user_id, user_id)
-            )
+            .where(*conditions)
             .order_by(*order_columns)
-            .limit(max(1, min(limit, 500)))
+            .limit(max(1, min(limit, max_limit)))
         ).mappings().all()
         ids = [row["id"] for row in rows]
         receipts, items = self._related_receipts(connection, ids)
@@ -454,6 +467,32 @@ class TransactionRepository:
         except Exception as exc:
             raise DatabaseUnavailableError(
                 "Riwayat transaksi gagal dibaca dari Supabase."
+            ) from exc
+
+    def list_for_period(
+        self,
+        user_id: str,
+        *,
+        start: date | None = None,
+        end: date | None = None,
+        limit: int = REPORT_MAX_TRANSACTIONS,
+    ) -> list[dict[str, Any]]:
+        """Ambil transaksi milik user pada rentang tanggal untuk laporan PDF."""
+        try:
+            with self.engine.connect() as connection:
+                return self._list(
+                    connection,
+                    user_id,
+                    limit=limit,
+                    start=start,
+                    end=end,
+                    max_limit=REPORT_MAX_TRANSACTIONS,
+                )
+        except DatabaseSchemaError:
+            raise
+        except Exception as exc:
+            raise DatabaseUnavailableError(
+                "Transaksi untuk laporan gagal dibaca dari Supabase."
             ) from exc
 
     def _get(
@@ -503,7 +542,7 @@ class TransactionRepository:
         changes = payload.model_dump(exclude_unset=True, exclude={"date"})
         if "date" in payload.model_fields_set:
             changes[tables.transaction_date_column] = payload.date
-        changes["updated_at"] = datetime.now(timezone.utc)
+        changes["updated_at"] = now_wib()
         changes = _filtered_values(tables.transactions, changes)
         try:
             with self.engine.begin() as connection:

@@ -1,0 +1,42 @@
+meta {
+  name: Ekstrak suara (file audio, opsional)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/extract/audio
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  file: @file(fixtures/suara.webm)
+  reference_date: {{referenceDate}}
+}
+
+script:post-response {
+  if (res.getStatus() === 200 && res.getBody().success) {
+    bru.setVar("voiceDraft", JSON.stringify(res.getBody()));
+  }
+}
+
+tests {
+  const body = res.getBody();
+  test("Audio berhasil ditranskripsi dan diekstrak", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(body.source).to.equal("voice");
+    expect(body.transcript).to.be.a("string").and.not.empty;
+    expect(body.success).to.equal(true);
+  });
+  test("Hasil berupa satu transaksi lengkap", function () {
+    expect(body.data.transaction_type).to.be.oneOf(["income", "expense"]);
+    expect(Number(body.data.total_price)).to.be.above(0);
+    expect(body.data.date).to.match(/^\d{4}-\d{2}-\d{2}$/);
+  });
+}
+
+docs {
+  Opsional: butuh rekaman di `fixtures/suara.webm`. Melewati Whisper lalu
+  pipeline yang sama dengan request transkrip kalimat.
+}

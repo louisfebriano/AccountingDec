@@ -8,6 +8,7 @@ from pydantic import BaseModel, ValidationError
 from .date_utils import resolve_date
 from .price_utils import extract_price_from_text
 from .transaction_type import TransactionType
+from .time_utils import today_wib
 
 _PRICE_EXPRESSION_PATTERN = re.compile(
     r"(?:rp\s*)?(?:\d{1,3}(?:\.\d{3})+|\d+(?:[.,]\d+)?)\s*"
@@ -404,7 +405,7 @@ def parse_and_validate(
         return {"success": False, "data": None, "error": f"Validasi gagal: {exc}"}
 
     result_data = validated.model_dump()
-    reference_date = reference_date or date.today()
+    reference_date = reference_date or today_wib()
     result_data["date"] = _apply_date_rule(user_input, reference_date)
 
     if user_input:

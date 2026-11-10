@@ -1,4 +1,4 @@
-import { UNCATEGORIZED, normalizeCategory } from "./categories.js?v=3";
+import { UNCATEGORIZED, customCategoriesFrom, normalizeCategory } from "./categories.js?v=4";
 
 export const HISTORY_KEY = "catatkas.transactions.v1";
 const LEGACY_HISTORY_KEY = "accountingdec.transactions.v1";
@@ -18,6 +18,36 @@ export function setHistoryUser(userId) {
     ? `${USER_HISTORY_PREFIX}.${activeUserId}`
     : HISTORY_KEY;
   return activeHistoryKey;
+}
+
+const CUSTOM_CATEGORY_PREFIX = "catatkas.categories.v1";
+
+function customCategoryKey() {
+  return activeUserId ? `${CUSTOM_CATEGORY_PREFIX}.${activeUserId}` : CUSTOM_CATEGORY_PREFIX;
+}
+
+export function loadCustomCategories(storage = localStorage) {
+  try {
+    const parsed = JSON.parse(storage.getItem(customCategoryKey()) || "[]");
+    return Array.isArray(parsed) ? customCategoriesFrom(parsed) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberCustomCategories(values = [], storage = localStorage) {
+  const stored = loadCustomCategories(storage);
+  const merged = customCategoriesFrom([...values, ...stored]);
+  const changed = merged.length !== stored.length
+    || merged.some((category, index) => category !== stored[index]);
+  if (changed) {
+    try {
+      storage.setItem(customCategoryKey(), JSON.stringify(merged));
+    } catch {
+      
+    }
+  }
+  return merged;
 }
 
 function nullableText(value) {

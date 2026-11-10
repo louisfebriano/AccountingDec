@@ -1,0 +1,36 @@
+meta {
+  name: Hapus transaksi uji (cleanup)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: none
+}
+
+script:post-response {
+  // Hapus hanya transaksi yang dibuat oleh koleksi ini, bukan data lain.
+  const ids = JSON.parse(bru.getVar("createdIds") || "[]");
+  const base = bru.getEnvVar("baseUrl");
+  const cookie = `catatkas_access_token=${bru.getVar("accessToken")}`;
+  const deleted = [];
+  for (const id of ids) {
+    const response = await bru.sendRequest({
+      method: "DELETE",
+      url: `${base}/transactions/${id}`,
+      headers: { Cookie: cookie }
+    });
+    if (response.status === 200) deleted.push(id);
+  }
+  bru.setVar("deletedIds", JSON.stringify(deleted));
+}
+
+tests {
+  test("Transaksi uji berhasil dihapus", function () {
+    const created = JSON.parse(bru.getVar("createdIds") || "[]");
+    const deleted = JSON.parse(bru.getVar("deletedIds") || "[]");
+    expect(deleted.length).to.equal(created.length);
+  });
+}

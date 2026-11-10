@@ -5,11 +5,11 @@ import json
 import logging
 import logging.handlers
 import threading
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
 from . import config
+from .time_utils import now_wib
 
 _LOGGER_NAME = "catatkas.voice"
 _MAX_TEXT_LENGTH = 5000
@@ -74,7 +74,7 @@ def log_voice_event(
     if not config.VOICE_LOG_ENABLED:
         return
     record: dict[str, Any] = {
-        "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+        "timestamp": now_wib().isoformat(timespec="milliseconds"),
         "request_id": request_id,
         "stage": stage,
     }

@@ -1,25 +1,11 @@
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 import {
   ApiError,
   autoLoginAccount,
   clearTransactionsRemote,
   createTransactionRemote,
   deleteTransactionRemote,
+  downloadTransactionReport,
   extractAudio,
   extractReceipt,
   extractText,
@@ -31,33 +17,36 @@ import {
   refreshSession,
   registerAccount,
   updateTransactionRemote,
-} from "/api.js?v=20";
+} from "/api.js?v=21";
 import {
   aggregateTransactionsByPeriod,
   describeChartPoint,
   describePeriodInsight,
   renderTransactionChart,
   CHART_WIDE_MEDIA_QUERY,
-} from "/chart.js?v=19";
+} from "/chart.js?v=20";
 import {
   filterTransactionsByCategory,
   filterTransactionsByPeriod,
+  getPeriodBounds,
   summarizeCategories,
-} from "/filters.js?v=17";
+} from "/filters.js?v=18";
 import {
   EMPTY_VALUE,
   formatRupiah,
   presentTransaction,
   presentTransactionDetail,
-} from "/formatters.js?v=17";
+} from "/formatters.js?v=18";
 import {
   CATEGORY_PRESETS,
   UNCATEGORIZED,
   categoryFromChoice,
   categoryLabel,
   categoryPresentation,
+  findCategoryOption,
+  mergeCategoryOptions,
   normalizeCategory,
-} from "/categories.js?v=3";
+} from "/categories.js?v=4";
 import { RecorderSession } from "/recorder.js?v=16";
 import { RequestGate } from "/request-gate.js?v=16";
 import {
@@ -68,10 +57,11 @@ import {
   deleteTransaction,
   loadHistory,
   recordSuccessfulResponse,
+  rememberCustomCategories,
   saveHistory,
   setHistoryUser,
   updateTransaction,
-} from "/storage.js?v=22";
+} from "/storage.js?v=23";
 import { applyTheme, loadTheme, nextTheme, saveTheme } from "/theme.js?v=17";
 
 const $ = (selector) => document.querySelector(selector);
@@ -174,6 +164,7 @@ const elements = {
   categoryFilter: $("#category-filter"),
   activePeriod: $("#active-period"),
   filterError: $("#filter-error"),
+  downloadReportButton: $("#download-report-button"),
   categorySummary: $("#category-summary"),
   categorySummaryList: $("#category-summary-list"),
   categorySummaryPeriod: $("#category-summary-period"),
@@ -261,14 +252,18 @@ const elements = {
 const gate = new RequestGate();
 const recorder = new RecorderSession();
 
-CATEGORY_PRESETS.forEach((preset) => {
-  const option = document.createElement("option");
-  option.value = preset;
-  
-  
-  option.label = categoryPresentation(preset);
-  elements.categoryPresets.append(option);
-});
+let categoryOptions = [...CATEGORY_PRESETS];
+
+function renderCategoryDatalist() {
+  elements.categoryPresets.replaceChildren(...categoryOptions.map((category) => {
+    const option = document.createElement("option");
+    option.value = category;
+    option.label = categoryPresentation(category);
+    return option;
+  }));
+}
+
+renderCategoryDatalist();
 
 
 
@@ -292,18 +287,25 @@ let manualCategorySelected = null;
 
 
 
+function chosenCategory(selected, custom) {
+  const category = categoryFromChoice(selected, custom);
+  return findCategoryOption(category, categoryOptions) ?? category;
+}
+
 function appendCategoryChips(container, onSelect) {
-  const chips = CATEGORY_PRESETS.map((preset) => {
+  const chips = categoryOptions.map((preset) => {
     const chip = document.createElement("button");
     chip.type = "button";
-    chip.className = "category-chip";
+    chip.className = CATEGORY_PRESETS.includes(preset)
+      ? "category-chip"
+      : "category-chip is-custom";
     chip.dataset.category = preset;
     chip.textContent = categoryPresentation(preset);
     chip.setAttribute("aria-pressed", "false");
     chip.addEventListener("click", () => onSelect(preset));
     return chip;
   });
-  container.append(...chips);
+  container.replaceChildren(...chips);
 }
 
 function syncCategoryChips(container, selected) {
@@ -346,9 +348,9 @@ function transactionSummaryText(fields = {}) {
 
 function askCategory({ summary, current = null } = {}) {
   if (categoryPickResolver) resolveCategoryPicker(categoryPickKeep);
-  const isPreset = CATEGORY_PRESETS.includes(current);
-  selectedCategory = isPreset ? current : null;
-  elements.categoryPickCustom.value = current && !isPreset ? String(current) : "";
+  const option = findCategoryOption(current, categoryOptions);
+  selectedCategory = option;
+  elements.categoryPickCustom.value = current && !option ? String(current) : "";
   categoryPickKeep = normalizeCategory(current) ?? UNCATEGORIZED;
   elements.categoryPickError.textContent = "";
   elements.categoryPickSummary.textContent = summary || "Transaksi baru";
@@ -377,7 +379,7 @@ elements.categoryPickCustom.addEventListener("input", () => {
 });
 
 elements.categoryPickConfirm.addEventListener("click", () => {
-  const category = categoryFromChoice(selectedCategory, elements.categoryPickCustom.value);
+  const category = chosenCategory(selectedCategory, elements.categoryPickCustom.value);
   if (!category) {
     elements.categoryPickError.textContent = "Pilih satu kategori atau tekan Lewati.";
     return;
@@ -516,9 +518,9 @@ function openTransactionConfirmation({
   elements.confirmSource.hidden = !original;
   elements.confirmSource.textContent = original ? `Input asli: “${original}”` : "";
 
-  const isPreset = CATEGORY_PRESETS.includes(category);
-  confirmCategorySelected = isPreset ? category : null;
-  elements.confirmCategoryCustom.value = category && !isPreset ? String(category) : "";
+  const categoryOption = findCategoryOption(category, categoryOptions);
+  confirmCategorySelected = categoryOption;
+  elements.confirmCategoryCustom.value = category && !categoryOption ? String(category) : "";
   confirmCategoryKeep = normalizeCategory(category) ?? UNCATEGORIZED;
   syncConfirmCategoryPickerSelection();
   elements.confirmError.textContent = "";
@@ -539,6 +541,24 @@ function cancelTransactionConfirmation() {
   
   if (pending.source === "manual" || pending.source === "edit") {
     restoreTransactionForm(pending.snapshot || {}, pending.editingId);
+  }
+}
+
+async function saveTransactionEdit(editingId, input, previousHistory) {
+  const local = updateTransaction(editingId, input);
+  if (!databaseEnabled) {
+    saveHistory(previousHistory);
+    throw new ApiError("Database Supabase belum siap. Transaksi tidak disimpan.", 503);
+  }
+  try {
+    const record = await updateTransactionRemote(editingId, input);
+    const nextHistory = local.history.map((item) => (
+      item.id === editingId ? record : item
+    ));
+    return { record, history: saveHistory(nextHistory) };
+  } catch (error) {
+    saveHistory(previousHistory);
+    throw error;
   }
 }
 
@@ -568,24 +588,7 @@ async function commitConfirmedTransaction(category) {
       );
       saved = await persistCreatedRecord(local, previousHistory);
     } else if (pending.source === "edit") {
-      const input = { ...fields, category };
-      const local = updateTransaction(pending.editingId, input);
-      saved = local;
-      if (databaseEnabled) {
-        try {
-          const record = await updateTransactionRemote(pending.editingId, input);
-          const nextHistory = local.history.map((item) => (
-            item.id === pending.editingId ? record : item
-          ));
-          saved = { record, history: saveHistory(nextHistory) };
-        } catch (error) {
-          saveHistory(previousHistory);
-          throw error;
-        }
-      } else {
-        saveHistory(previousHistory);
-        throw new ApiError("Database Supabase belum siap. Transaksi tidak disimpan.", 503);
-      }
+      saved = await saveTransactionEdit(pending.editingId, { ...fields, category }, previousHistory);
     } else {
       const local = createManualTransaction({ ...fields, category });
       saved = await persistCreatedRecord(local, previousHistory);
@@ -656,7 +659,7 @@ elements.confirmSkipButton.addEventListener("click", () => {
 elements.confirmForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (confirmSaving) return;
-  const category = categoryFromChoice(confirmCategorySelected, elements.confirmCategoryCustom.value);
+  const category = chosenCategory(confirmCategorySelected, elements.confirmCategoryCustom.value);
   if (!category) {
     elements.confirmError.textContent = "Pilih satu kategori atau tekan Lewati kategori.";
     return;
@@ -1144,7 +1147,24 @@ function renderFilteredViews() {
   }
 }
 
+function refreshCategoryOptions() {
+  const custom = rememberCustomCategories(history.map((transaction) => transaction.category));
+  const next = mergeCategoryOptions(custom);
+  if (next.length === categoryOptions.length && next.every((value, index) => value === categoryOptions[index])) {
+    return;
+  }
+  categoryOptions = next;
+  renderCategoryDatalist();
+  buildCategoryPicker();
+  buildConfirmCategoryPicker();
+  buildManualCategoryPicker();
+  syncCategoryPickerSelection();
+  syncConfirmCategoryPickerSelection();
+  syncManualCategoryPickerSelection();
+}
+
 function renderAll() {
+  refreshCategoryOptions();
   renderFilteredViews();
 }
 
@@ -1770,6 +1790,9 @@ function restoreTransactionForm(snapshot = {}, editingId = null) {
   elements.manualTransactionForm.reset();
   elements.manualFormError.textContent = "";
   elements.transactionFormTitle.textContent = editingId ? "Edit transaksi" : "Tambah transaksi manual";
+  document.querySelector("#manual-form-submit-label").textContent = editingId
+    ? "Simpan perubahan"
+    : "Simpan transaksi";
   elements.manualTransactionType.value = ["income", "expense"].includes(snapshot.transaction_type)
     ? snapshot.transaction_type
     : "income";
@@ -1779,9 +1802,7 @@ function restoreTransactionForm(snapshot = {}, editingId = null) {
   elements.manualQuantity.value = snapshot.quantity ?? "";
   elements.manualUnit.value = snapshot.unit ?? "";
   elements.manualNote.value = snapshot.note ?? "";
-  const selectedPreset = CATEGORY_PRESETS.includes(snapshot.category)
-    ? snapshot.category
-    : null;
+  const selectedPreset = findCategoryOption(snapshot.category, categoryOptions);
   manualCategorySelected = selectedPreset;
   elements.manualCategoryCustom.value = snapshot.category && !selectedPreset
     ? String(snapshot.category)
@@ -1846,7 +1867,7 @@ elements.deleteTransactionButton.addEventListener("click", async () => {
 elements.manualTransactionForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const editingId = editingTransactionId;
-  const formCategory = categoryFromChoice(
+  const formCategory = chosenCategory(
     manualCategorySelected,
     elements.manualCategoryCustom.value,
   );
@@ -1860,15 +1881,74 @@ elements.manualTransactionForm.addEventListener("submit", async (event) => {
     note: elements.manualNote.value,
     category: formCategory,
   };
+  if (editingId) {
+    await saveEditFromHistory(editingId, snapshot);
+    return;
+  }
   closeTransactionForm();
   openTransactionConfirmation({
-    source: editingId ? "edit" : "manual",
-    editingId,
+    source: "manual",
     snapshot,
     fields: snapshot,
     category: formCategory,
   });
 });
+
+let editSaving = false;
+
+function setEditSaving(saving) {
+  editSaving = saving;
+  const submit = elements.manualTransactionForm.querySelector('button[type="submit"]');
+  submit.disabled = saving;
+  submit.classList.toggle("is-loading", saving);
+  elements.cancelTransactionFormButton.disabled = saving;
+  elements.closeTransactionFormButton.disabled = saving;
+}
+
+// Edit dari riwayat: data sudah diperiksa pengguna di form, jadi langsung disimpan
+// tanpa dialog konfirmasi kedua.
+async function saveEditFromHistory(editingId, snapshot) {
+  if (editSaving) return;
+  const fields = {
+    transaction_type: snapshot.transaction_type,
+    date: snapshot.date,
+    total_price: rawDigits(snapshot.total_price),
+    item_name: snapshot.item_name,
+    quantity: snapshot.quantity,
+    unit: snapshot.unit,
+    note: snapshot.note,
+  };
+  const validationError = validateConfirmFields(fields);
+  if (validationError) {
+    elements.manualFormError.textContent = validationError;
+    return;
+  }
+
+  elements.manualFormError.textContent = "";
+  setEditSaving(true);
+  const previousHistory = [...history];
+  try {
+    const saved = await saveTransactionEdit(
+      editingId,
+      { ...fields, category: snapshot.category || UNCATEGORIZED },
+      previousHistory,
+    );
+    history = saved.history;
+    renderResult(saved.record);
+    setEditSaving(false);
+    closeTransactionForm();
+    renderAll();
+    setStatus("Transaksi berhasil diperbarui ke Supabase.", "success");
+    showActionPopup("Perubahan transaksi berhasil disimpan.");
+  } catch (error) {
+    setEditSaving(false);
+    if (error instanceof ApiError && error.status === 401) {
+      showAuthentication();
+      setAuthStatus("Sesi telah berakhir. Silakan login kembali.", "error");
+    }
+    elements.manualFormError.textContent = error.message || "Perubahan transaksi tidak dapat disimpan.";
+  }
+}
 
 function updateFilterFields() {
   const mode = elements.periodMode.value;
@@ -1892,6 +1972,64 @@ function updateFilterFields() {
     renderFilteredViews();
   });
 });
+
+function currentReportFilters() {
+  const bounds = getPeriodBounds(readPeriodSelection());
+  return {
+    start: bounds.start,
+    end: bounds.end,
+    category: elements.categoryFilter.value,
+    label: bounds.label,
+  };
+}
+
+function saveDownloadedFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function handleDownloadReport() {
+  let filters;
+  try {
+    filters = currentReportFilters();
+  } catch (error) {
+    elements.filterError.textContent = error.message;
+    return;
+  }
+  if (!navigator.onLine) {
+    setStatus("Laporan PDF membutuhkan koneksi ke server. Sambungkan internet lalu coba lagi.", "warning");
+    return;
+  }
+  const button = elements.downloadReportButton;
+  button.disabled = true;
+  button.classList.add("is-loading");
+  button.setAttribute("aria-busy", "true");
+  try {
+    const { blob, filename } = await downloadTransactionReport(filters);
+    saveDownloadedFile(blob, filename);
+    showActionPopup(`Laporan PDF ${filters.label} berhasil diunduh.`);
+  } catch (error) {
+    setStatus(
+      error instanceof ApiError
+        ? error.message
+        : "Laporan PDF gagal dibuat. Silakan coba lagi.",
+      "error",
+    );
+  } finally {
+    button.disabled = false;
+    button.classList.remove("is-loading");
+    button.removeAttribute("aria-busy");
+  }
+}
+
+elements.downloadReportButton.addEventListener("click", handleDownloadReport);
 
 elements.resetFilterButton.addEventListener("click", () => {
   elements.periodMode.value = "all";

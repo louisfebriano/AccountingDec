@@ -2,6 +2,7 @@
 import re
 from datetime import date, timedelta
 from typing import Optional
+from .time_utils import today_wib
 
 MONTH_NAMES = {
     "januari": 1, "jan": 1,
@@ -69,7 +70,7 @@ RELATIVE_DATE_PATTERNS = [
 
 
 def extract_explicit_date(user_input: str, reference_date: Optional[date] = None) -> Optional[str]:
-    reference_date = reference_date or date.today()
+    reference_date = reference_date or today_wib()
     text_lower = user_input.lower()
 
     match = _DATE_WITH_MONTH_NAME.search(text_lower)
@@ -110,7 +111,7 @@ def extract_explicit_date(user_input: str, reference_date: Optional[date] = None
 
 
 def resolve_relative_date(user_input: str, reference_date: Optional[date] = None) -> Optional[str]:
-    reference_date = reference_date or date.today()
+    reference_date = reference_date or today_wib()
     text_lower = user_input.lower()
 
     weekday_match = _PREVIOUS_WEEKDAY.search(text_lower)

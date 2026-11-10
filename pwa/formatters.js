@@ -1,4 +1,4 @@
-import { categoryPresentation } from "./categories.js?v=3";
+import { categoryPresentation } from "./categories.js?v=4";
 
 export const EMPTY_VALUE = "—";
 

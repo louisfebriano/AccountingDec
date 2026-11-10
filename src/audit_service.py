@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
 from threading import Lock
 from typing import Any, Mapping
 
 from . import config
 from .database import DatabaseUnavailableError, get_database_engine
+from .time_utils import now_wib
 
 
 class AuditSchemaError(RuntimeError):
@@ -95,7 +95,7 @@ class AuditLogRepository:
             "ip_address": ip_address,
             "user_agent": user_agent[:500] if user_agent else None,
             "metadata": dict(metadata or {}),
-            "created_at": datetime.now(timezone.utc),
+            "created_at": now_wib(),
         }
         filtered = {key: value for key, value in values.items() if key in table.c}
         try:

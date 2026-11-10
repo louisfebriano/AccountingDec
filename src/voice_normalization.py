@@ -18,6 +18,17 @@ VOICE_NORMALIZATION_INSTRUCTION = (
 )
 
 _NUMBER_TOKEN_PATTERN = re.compile(r"\d+(?:[.,]\d+)*")
+# Kata yang menentukan nilai nominal/quantity. Koreksi typo tidak boleh mengubah
+# satu pun, misalnya "300 ribu" menjadi "300 ratus" (nominal turun 10 kali lipat).
+_AMOUNT_WORD_PATTERN = re.compile(
+    r"\b(?:"
+    r"ribu|rebu|rb|ratus|juta|jt|miliar|milyar|triliun|k|"
+    r"puluh|belas|seribu|seratus|sejuta|sepuluh|sebelas|setengah|"
+    r"nol|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|"
+    r"kg|kilo|kilogram|gram|gr|ons|liter|ltr|lusin|kodi|rim"
+    r")\b",
+    re.IGNORECASE,
+)
 _LEADING_LABEL_PATTERN = re.compile(
     r"^(?:hasil(?:\s+koreksi)?|koreksi|transkrip)\s*:\s*",
     re.IGNORECASE,
@@ -38,10 +49,16 @@ def _clean_candidate(raw_output: str) -> str:
     return re.sub(r"\s+", " ", candidate).strip().strip('"\'')
 
 
+def _amount_words(text: str) -> list[str]:
+    return [word.casefold() for word in _AMOUNT_WORD_PATTERN.findall(text)]
+
+
 def _is_safe_correction(original: str, candidate: str) -> bool:
     if not candidate or "{" in candidate or "}" in candidate:
         return False
     if _NUMBER_TOKEN_PATTERN.findall(original) != _NUMBER_TOKEN_PATTERN.findall(candidate):
+        return False
+    if _amount_words(original) != _amount_words(candidate):
         return False
     if len(candidate) > max(len(original) * 2, len(original) + 80):
         return False
