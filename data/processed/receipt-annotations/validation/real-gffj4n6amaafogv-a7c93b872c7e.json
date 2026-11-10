@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "receipt_id": "real-gffj4n6amaafogv-a7c93b872c7e",
+  "template_id": null,
+  "data_origin": "real",
+  "split": "validation",
+  "source_image": "validation/GfFJ4n6aMAAFogV.jpg",
+  "source_sha256": "a7c93b872c7e85bfadb3ae76ecf7f87b48ddff77c355c557371e7c3b0c7556d8",
+  "reference_date": "2026-11-06",
+  "ocr": {
+    "engine": "PaddleOCR",
+    "language": "id",
+    "raw_text": "ACCLUDYOASCO\nBARATAKARTAUTARA JncomaraD\n1\nKRUKAH_SURABAYA/00408893069579\nKRUKAH SELATAN 50 NGAGELREJO-SURABAYA60\n245.SURABAYA,60245\n07.06.18-21:21 2.1.27972724/ARISTR/01\nINDOMI GORENG SPC 80 2 2300 4,600\nSEDAAP MIE SOTO 75GR 1 2300 2,300\nINDOMI KARI AYAM 72G 2 2300 4,600\nINDOMI AYAM BWNG 69G 1 2300 2,300\nSUKSESISI2 A.KCP129 1 3350 3,350\nINDOMIE GRG RICA 8SG 1 2300 2,300\nSEDAAP MIE KARI SP75 1 2300 2,300\nSEDAAP MIEBASO SP77 1 2300 2,300\nINDOMIE GRG S.MTH 85 1 2300 2,300\nSEDAAP MI AY BW TL73 1 2300 2,300\nRINSO DET.MTC FRNT 3 1 93000 93,000\nHARGAJUAL: 121,650\nVOUCHER UNILEVERINDONESIAPT.: (14,100)\nTOTAL: 107,550\nTUNAI: 110,000\nKEMBALI: 2,450\nANDA HEMAT 14,100\nPPN DPP=110,591PPN=11,059\nTERIMA KASIH.SELAMAT BELANJA KEMBALI\nLAYANANKONSUMENINDOMARET=\nSMS0811.1500280CALL1500280\nEMAIL:KONTAK@INDOMARET.CO.ID",
+    "text": "ACCLUDYOASCO\nBARATAKARTAUTARA JncomaraD\n1\nKRUKAH_SURABAYA/00408893069579\nKRUKAH SELATAN 50 NGAGELREJO-SURABAYA60\n245.SURABAYA,60245\n07.06.18-21:21 2.1.27972724/ARISTR/01\nINDOMI GORENG SPC 80 2 2300 4,600\nSEDAAP MIE SOTO\n75 gr 1 2300 2,300\nINDOMI KARI AYAM 72G 2 2300 4,600\nINDOMI AYAM BWNG 69G 1 2300 2,300\nSUKSESISI2 A.KCP129 1 3350 3,350\nINDOMIE GRG RICA 8SG 1 2300 2,300\nSEDAAP MIE KARI SP75 1 2300 2,300\nSEDAAP MIEBASO SP77 1 2300 2,300\nINDOMIE GRG S.MTH 85 1 2300 2,300\nSEDAAP MI AY BW TL73 1 2300 2,300\nRINSO DET.MTC FRNT 3 1 93000 93,000\nHARGAJUAL: 121,650\nVOUCHER UNILEVERINDONESIAPT.: (14,100)\nTOTAL: 107,550\nTUNAI: 110,000\nKEMBALI: 2,450\nANDA HEMAT 14,100\nPPN DPP=110,591PPN=11,059\nTERIMA KASIH.SELAMAT BELANJA\nKEMBALI\nLAYANANKONSUMENINDOMARET=\nSMS0811.1500280CALL1500280\nEMAIL:KONTAK@INDOMARET.CO.ID",
+    "model_text": "ACCLUDYOASCO\nBARATAKARTAUTARA JncomaraD\n07.06.18-21:21 2.1.27972724/ARISTR/01\nINDOMI GORENG SPC 80 2 2300 4,600\n75 gr 1 2300 2,300\nINDOMI KARI AYAM 72G 2 2300 4,600\nINDOMI AYAM BWNG 69G 1 2300 2,300\nSUKSESISI2 A.KCP129 1 3350 3,350\nINDOMIE GRG RICA 8SG 1 2300 2,300\nSEDAAP MIE KARI SP75 1 2300 2,300\nSEDAAP MIEBASO SP77 1 2300 2,300\nINDOMIE GRG S.MTH 85 1 2300 2,300\nSEDAAP MI AY BW TL73 1 2300 2,300\nRINSO DET.MTC FRNT 3 1 93000 93,000\nTOTAL: 107,550\nTUNAI: 110,000\nKEMBALI: 2,450\nPPN DPP=110,591PPN=11,059\nKEMBALI\nSMS0811.1500280CALL1500280",
+    "diagnostics": {
+      "passes": 2,
+      "selected_pass": 0,
+      "scores": [
+        184.827,
+        114.6735
+      ]
+    }
+  },
+  "output": {
+    "merchant_name": "ACCLUDYOASCO",
+    "receipt_number": null,
+    "date": "2018-06-07",
+    "items": [
+      {
+        "item_name": "INDOMI GORENG SPC 80",
+        "quantity": 2,
+        "unit": null,
+        "unit_price": 2300,
+        "line_total": 4600
+      },
+      {
+        "item_name": "75 gr",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 2300,
+        "line_total": 2300
+      },
+      {
+        "item_name": "INDOMI KARI AYAM 72G",
+        "quantity": 2,
+        "unit": null,
+        "unit_price": 2300,
+        "line_total": 4600
+      },
+      {
+        "item_name": "INDOMI AYAM BWNG 69G",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 2300,
+        "line_total": 2300
+      },
+      {
+        "item_name": "SUKSESISI2 A.KCP129",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 3350,
+        "line_total": 3350
+      },
+      {
+        "item_name": "INDOMIE GRG RICA 8SG",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 2300,
+        "line_total": 2300
+      },
+      {
+        "item_name": "SEDAAP MIE KARI SP75",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 2300,
+        "line_total": 2300
+      },
+      {
+        "item_name": "SEDAAP MIEBASO SP77",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 2300,
+        "line_total": 2300
+      },
+      {
+        "item_name": "INDOMIE GRG S.MTH 85",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 2300,
+        "line_total": 2300
+      },
+      {
+        "item_name": "SEDAAP MI AY BW TL73",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 2300,
+        "line_total": 2300
+      },
+      {
+        "item_name": "RINSO DET.MTC FRNT 3",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 93000,
+        "line_total": 93000
+      }
+    ],
+    "subtotal": null,
+    "discount": null,
+    "tax": 11059,
+    "service_charge": null,
+    "total": 107550,
+    "transaction_type": "expense"
+  },
+  "annotation_status": "pending_review",
+  "annotation_notes": [
+    "Output masih rancangan parser; periksa terhadap gambar asli sebelum verifikasi."
+  ]
+}

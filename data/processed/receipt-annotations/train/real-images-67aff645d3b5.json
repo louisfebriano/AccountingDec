@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "receipt_id": "real-images-67aff645d3b5",
+  "template_id": null,
+  "data_origin": "real",
+  "split": "train",
+  "source_image": "train/images.jpg",
+  "source_sha256": "67aff645d3b5534bf7bb405567373ea3d1df2b77f2507bab6cb6f2dc06b30144",
+  "reference_date": "2026-11-06",
+  "ocr": {
+    "engine": "PaddleOCR",
+    "language": "id",
+    "raw_text": "Karis Jaya Shop\nJI.Dr.Ir.H.Soekarno No.19,Medokan Semampir\nSurabaya\nNo.Telp 0812345678\n16413520230802084636\n2023-08-02 karis\n08:46:36 Sheila\nJI.Diponegoro 1,Sby\nNo.0-3\n1.Indomie Goreng\n1 lusinx36,000 Rp36.000\n2.Fruit Tea Apple\n1500mlx7,000 Rp 7.000\n3.Belfood Sosis Bakar\n1x27,000 Rp27.000\nTotalQTY14\nSub Total Rp 70.000\nTotal Rp 70.000\nBayar(Cash) Rp70.000\nKembali Rp0\nTerimakasih Telah Berbelanja\nLink Kritik dan Saran:\ncom/e-receipt/S-00D39U-07G344G",
+    "text": "Karis Jaya Shop\nJI.Dr.Ir.H.Soekarno No.19,Medokan Semampir\nSurabaya\nNo.Telp 0812345678\n16413520230802084636\n2023-08-02 karis\n08:46:36 Sheila\nJI.Diponegoro 1,Sby\nNo.0-3\n1.Indomie Goreng\n1 lusinx36,000 Rp 36.000\n2.Fruit Tea Apple\n1500mlx7,000 Rp 7.000\n3.Belfood Sosis Bakar\n1x27,000 Rp 27.000\nTotalQTY14\nSub TOTAL Rp 70.000\nTOTAL Rp 70.000\nBayar(Cash) Rp 70.000\nKembali Rp0\nTerimakasih Telah Berbelanja\nLink Kritik dan Saran:\ncom/e-receipt/S-00D39U-07G344G",
+    "model_text": "Karis Jaya Shop\nJI.Dr.Ir.H.Soekarno No.19,Medokan Semampir\n16413520230802084636\n1.Indomie Goreng\n1 lusinx36,000 Rp 36.000\n2.Fruit Tea Apple\n1500mlx7,000 Rp 7.000\n3.Belfood Sosis Bakar\n1x27,000 Rp 27.000\nSub TOTAL Rp 70.000\nTOTAL Rp 70.000\nBayar(Cash) Rp 70.000\nKembali Rp0\ncom/e-receipt/S-00D39U-07G344G",
+    "diagnostics": {
+      "passes": 2,
+      "selected_pass": 0,
+      "scores": [
+        126.3481,
+        107.7454
+      ]
+    }
+  },
+  "output": {
+    "merchant_name": "Karis Jaya Shop",
+    "receipt_number": "Telp",
+    "date": "2023-08-02",
+    "items": [
+      {
+        "item_name": "1.Indomie Goreng",
+        "quantity": 1,
+        "unit": "lusin",
+        "unit_price": 36000,
+        "line_total": 36000
+      },
+      {
+        "item_name": "2.Fruit Tea Apple",
+        "quantity": 1500,
+        "unit": "ml",
+        "unit_price": 7000,
+        "line_total": 7000
+      },
+      {
+        "item_name": "3.Belfood Sosis Bakar",
+        "quantity": 1,
+        "unit": null,
+        "unit_price": 27000,
+        "line_total": 27000
+      }
+    ],
+    "subtotal": 70000,
+    "discount": null,
+    "tax": null,
+    "service_charge": null,
+    "total": 70000,
+    "transaction_type": "expense"
+  },
+  "annotation_status": "pending_review",
+  "annotation_notes": [
+    "Output masih rancangan parser; periksa terhadap gambar asli sebelum verifikasi.",
+    "Perhitungan item 2.Fruit Tea Apple tidak sesuai: quantity x harga = Rp10,500,000, tetapi nota mencetak Rp7,000."
+  ]
+}

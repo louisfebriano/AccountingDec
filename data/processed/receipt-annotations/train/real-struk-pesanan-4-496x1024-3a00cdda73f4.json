@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "receipt_id": "real-struk-pesanan-4-496x1024-3a00cdda73f4",
+  "template_id": null,
+  "data_origin": "real",
+  "split": "train",
+  "source_image": "train/struk-pesanan-4-496x1024.jpg",
+  "source_sha256": "3a00cdda73f485d2f8a7c76b6ec0f2c5d430d699366c1172c20cff5f1de3562d",
+  "reference_date": "2026-11-06",
+  "ocr": {
+    "engine": "PaddleOCR",
+    "language": "id",
+    "raw_text": "PESANAN\nNoTelp 081234567890\nPelanggan : Sobat Kaspin\nMeja 12/5\nWaktu 2025-10-1510:34:34\nStruk Pesanan\nDine In\n1.Jus Apel\n1 kg X 8,000 8,000\n2.Jus Mangga\n2 kg X 7,0O0 14,000\nTotal QTY : 3\nSub Total 22,000\nBiaya Layanan: (2%) 2,200\nPajak:PPN (10%) 2,420\nTotal 26,620\nBayar 30,000\nKembali 3,300\nBukan Bukti Pembayaran\nEsnya dikit aja\nTerimakasih Telah Berbelanja di\nToko Kami",
+    "text": "PESANAN\nNoTelp 081234567890\nPelanggan : Sobat Kaspin\nMeja 12/5\nWaktu 2025-10-1510:34:34\nStruk Pesanan\nDine In\n1.Jus Apel\n1 kg X 8,000 8,000\n2.Jus Mangga\n2 kg X 7,0O0 14,000\nTOTAL QTY : 3\nSub TOTAL 22,000\nBiaya Layanan: (2%) 2,200\nPajak:PPN (10%) 2,420\nTOTAL 26,620\nBayar 30,000\nKembali 3,300\nBukan Bukti Pembayaran\nEsnya dikit aja\nTerimakasih Telah Berbelanja di\nToko Kami",
+    "model_text": "PESANAN\nNoTelp 081234567890\n1.Jus Apel\n1 kg X 8,000 8,000\n2 kg X 7,0O0 14,000\nTOTAL QTY : 3\nSub TOTAL 22,000\nPajak:PPN (10%) 2,420\nTOTAL 26,620\nBayar 30,000\nKembali 3,300",
+    "diagnostics": {
+      "passes": 2,
+      "selected_pass": 0,
+      "scores": [
+        103.4381,
+        92.5381
+      ]
+    }
+  },
+  "output": {
+    "merchant_name": "PESANAN",
+    "receipt_number": "Telp",
+    "date": null,
+    "items": [
+      {
+        "item_name": "1.Jus Apel",
+        "quantity": 1,
+        "unit": "kg",
+        "unit_price": 8000,
+        "line_total": 8000
+      },
+      {
+        "item_name": "X 7,0O",
+        "quantity": 2,
+        "unit": "kg",
+        "unit_price": null,
+        "line_total": null
+      }
+    ],
+    "subtotal": 22000,
+    "discount": null,
+    "tax": 2420,
+    "service_charge": 2200,
+    "total": 30000,
+    "transaction_type": "expense"
+  },
+  "annotation_status": "pending_review",
+  "annotation_notes": [
+    "Output masih rancangan parser; periksa terhadap gambar asli sebelum verifikasi.",
+    "Beberapa kandidat total ditemukan. Pilih total akhir yang benar.",
+    "Tanggal transaksi tidak ditemukan. Pilih tanggal pembelian.",
+    "Sebagian rincian barang tidak lengkap. Periksa quantity dan nominal pada nota.",
+    "Jumlah rincian barang tidak sama dengan subtotal nota.",
+    "Total akhir perlu diperiksa kembali."
+  ]
+}

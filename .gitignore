@@ -64,6 +64,19 @@ desktop.ini
 /results/
 /tests/
 eval_results.json
+receipt-real-evaluation-report.json
+
+# ---- Naskah paper & template IEEE (bukan kode aplikasi) ----
+/IEEE/
+/IEEE-conference-template-*/
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+*.toc
 
 # ---- Instruksi agen lokal ----
 # Panduan kerja agen tidak ikut dipublikasikan.
